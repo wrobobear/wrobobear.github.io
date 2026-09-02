@@ -1043,5 +1043,12 @@
 <link>https://www.wenku8.net/modules/article/reader.php?aid=5&amp;cid=325</link>
 </item>
 
+<item>
+<title>C 語言產稱測試</title>
+<description>
+此文使用C語言程式產生item物件進行RSS發文測試。
+</description>
+</item>
+
 </channel>
 </rss>

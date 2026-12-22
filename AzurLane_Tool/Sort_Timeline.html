@@ -1,0 +1,2314 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>碧藍航線調速計算機</title>
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#edf1f4; --panel:#ffffff; --panel2:#f5f8fa; --ink:#17242f; --muted:#647583;
+    --line:#cfd9e0; --navy:#174a68; --navy2:#0f344c; --red:#b4232a; --amber:#b96a00;
+    --teal:#087f78; --enemy:#7c3aed; --orig:#5f6b76; --soft-red:#fbe9ea; --soft-blue:#e7f0f6; --soft-amber:#fff2df;
+    --shadow:0 10px 28px rgba(23,50,70,.12); --radius:14px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0c131a; --panel:#16212c; --panel2:#1b2936; --ink:#edf4f8; --muted:#9db0bf;
+      --line:#2d4050; --navy:#6db3d8; --navy2:#9fd0ec; --red:#ff7b82; --amber:#ffb454;
+      --teal:#45c7bd; --enemy:#c9a7ff; --orig:#e8eef2; --soft-red:#3a2027; --soft-blue:#1d3447; --soft-amber:#3b2d18;
+      --shadow:0 12px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button,select,input,textarea{min-height:38px}
+  button{
+    border:1px solid var(--line); background:var(--panel); border-radius:10px;
+    padding:8px 13px; cursor:pointer; font-weight:650;
+  }
+  button:hover{border-color:var(--navy)}
+  button.primary{background:var(--navy2);border-color:var(--navy2);color:#fff}
+  @media (prefers-color-scheme:dark){button.primary{color:#07131d}}
+  button.danger{color:var(--red)}
+  button.small{min-height:36px;padding:6px 10px;font-size:.9rem}
+  input,select,textarea{
+    width:100%; border:1px solid var(--line); background:var(--panel); border-radius:9px;
+    padding:8px 10px; outline:none;
+  }
+  textarea{min-height:42px;resize:vertical}
+  input:focus,select:focus,textarea:focus{border-color:var(--navy);box-shadow:0 0 0 3px var(--soft-blue)}
+  label{display:grid;gap:5px;font-size:.86rem;color:var(--muted);font-weight:650}
+  label input,label select,label textarea{color:var(--ink);font-weight:550}
+  .mono,output,.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .wrap{max-width:1440px;margin:0 auto;padding:14px}
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .toolbar .group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .hint{color:var(--muted);font-size:.92rem;line-height:1.55}
+  .save-state{color:var(--muted);font-size:.82rem}
+  .save-state.warn{color:var(--amber);font-weight:650}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .timeline-panel{overflow:hidden;margin-bottom:14px}
+  @media(min-width:820px){.timeline-panel{position:sticky;top:8px;z-index:20}}
+  .section-head{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel2);
+  }
+  .section-head h2{font-size:1.05rem;margin:0;letter-spacing:.02em}
+  .section-head .tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+  .section-head select{width:auto;min-height:36px;padding:6px 9px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;padding:9px 14px;color:var(--muted);font-size:.88rem;border-bottom:1px solid var(--line)}
+  .legend span{display:inline-flex;gap:6px;align-items:center}
+  .swatch{width:22px;height:0;border-top:3px solid var(--teal);display:inline-block}
+  .swatch.target{border-top:3px dashed var(--red)}
+  .swatch.delay{border-top:7px solid var(--amber);opacity:.75}
+  .swatch.enemy{border-top:3px solid var(--enemy)}
+  .swatch.orig{width:10px;height:10px;margin:0 6px;border:2px solid var(--orig);background:transparent;transform:rotate(45deg)}
+  .timeline-grid{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:stretch}
+  .timeline-labels{padding-top:30px;border-right:1px solid var(--line);background:var(--panel2);overflow:hidden}
+  .timeline-label{
+    height:var(--row-h,54px);padding:6px 10px;border-bottom:1px solid var(--line);
+    display:flex;flex-direction:column;justify-content:center;min-width:0;
+  }
+  .timeline-label strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.94rem}
+  .timeline-label small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .canvas-box{position:relative;min-width:0;background:var(--panel)}
+  canvas{display:block;width:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .view-readout{color:var(--muted);font-size:.88rem}
+  .rows{display:grid;gap:14px}
+  .row-card{overflow:hidden}
+  .row-head{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    padding:12px 14px;background:var(--panel2);border-bottom:1px solid var(--line);
+  }
+  .row-title{display:flex;gap:10px;align-items:center;min-width:0}
+  .position{
+    width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+    background:var(--navy2);color:#fff;font-weight:800;
+  }
+  @media(prefers-color-scheme:dark){.position{color:#07131d}}
+  .row-title h3{margin:0;font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-title small{color:var(--muted)}
+  .row-actions{display:flex;flex-wrap:wrap;gap:7px}
+  .row-body{padding:14px;display:grid;gap:14px}
+  .field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:11px}
+  .field-grid.wide{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .plane-grid{display:grid;grid-template-columns:1fr;gap:11px;max-width:680px}
+  .single-col{display:grid;grid-template-columns:1fr;gap:11px;max-width:680px}
+  .plane-slot{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--panel2);display:grid;gap:10px}
+  .plane-slot h4{margin:0;font-size:.95rem}
+  .outputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:11px}
+  .output{border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--soft-blue)}
+  .output.main{background:var(--soft-red)}
+  .output.warn{background:var(--soft-amber)}
+  .output small{display:block;color:var(--muted);font-weight:700;line-height:1.4;margin-bottom:5px}
+  .output strong{font-size:1.28rem;line-height:1.15}
+  .output em{display:block;font-style:normal;color:var(--muted);font-size:.86rem;margin-top:5px;line-height:1.45}
+  .formula{padding:14px;margin-top:14px;line-height:1.75}
+  .formula h2{font-size:1.05rem;margin:0 0 8px}
+  .formula code{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 5px;white-space:normal}
+  .formula p{margin:7px 0;color:var(--muted)}
+  .overlay{
+    position:fixed;inset:0;background:rgba(5,15,24,.58);z-index:50;display:none;
+    padding:16px;padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    overflow:auto;
+  }
+  .overlay.open{display:block}
+  .modal{max-width:1080px;margin:24px auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+  .modal-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:15px 17px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .modal-head h2{margin:0;font-size:1.15rem;min-width:0;word-break:break-all}
+  .modal-head button{flex:0 0 auto}
+  .modal-body{padding:16px;display:grid;gap:18px}
+  .db-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:11px}
+  .db-box{border:1px solid var(--line);border-radius:13px;padding:13px;background:var(--panel2);display:grid;gap:10px;align-content:start}
+  .db-box h3{margin:0;font-size:1rem}
+  .db-list{display:grid;gap:7px;max-height:260px;overflow:auto;padding-right:2px}
+  .db-item{display:flex;justify-content:space-between;gap:9px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px}
+  .db-item small{color:var(--muted);display:block}
+  .db-item button{min-height:36px;padding:5px 9px}
+  .inline-form{display:grid;gap:9px}
+  .inline-form .two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px;overflow:auto;font-size:.84rem;line-height:1.55}
+  .status{
+    position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:80;
+    background:var(--navy2);color:#fff;border-radius:999px;padding:10px 16px;box-shadow:var(--shadow);
+    transition:.22s ease;max-width:min(92vw,680px);text-align:center;
+  }
+  @media(prefers-color-scheme:dark){.status{color:#07131d}}
+  .status.show{opacity:1;transform:translate(-50%,0)}
+  .export-modal{max-width:760px}
+  .confirm-modal{max-width:540px}
+  .confirm-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+  button.danger-solid{background:#b4232a;border-color:#b4232a;color:#fff}
+  button.danger-solid:hover{border-color:#8f1b21}
+  .db-update-status{white-space:pre-line;min-height:1.55em}
+  .db-update-status:empty{display:none}
+  .export-actions{display:flex;flex-wrap:wrap;gap:9px}
+  .export-preview{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .export-preview img{display:block;width:100%;height:auto}
+  button[disabled]{opacity:.55;cursor:wait}
+  .picker-field{display:grid;gap:5px;font-size:.86rem;color:var(--muted);font-weight:650}
+  .picker{position:relative}
+  .picker input{color:var(--ink);font-weight:550}
+  .picker-results{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:320px;overflow:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow);padding:5px;display:grid;gap:3px}
+  .picker-item{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:center;text-align:left;border:0;background:transparent;
+    border-radius:8px;padding:8px 9px;min-height:40px;width:100%}
+  .picker-item:hover,.picker-item:focus{background:var(--soft-blue)}
+  .picker-item strong{font-size:.94rem;min-width:0}
+  .picker-item small{color:var(--muted);font-size:.8rem;line-height:1.35}
+  .picker-note{color:var(--muted);font-size:.8rem;padding:5px 9px}
+  .hidden{display:none!important}
+  @media(max-width:760px){
+    .wrap{padding:10px}
+    .timeline-grid{grid-template-columns:92px minmax(0,1fr)}
+    .timeline-label{padding:5px 7px}
+    .timeline-label strong{font-size:.78rem}
+    .timeline-label small{font-size:.72rem;white-space:normal;line-height:1.2}
+    .plane-grid{grid-template-columns:1fr}
+    .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .field-grid.wide{grid-template-columns:1fr}
+    .outputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .row-body{padding:11px}
+    .toolbar{align-items:flex-start}
+    .legend{gap:8px;font-size:.82rem}
+  }
+  @media(max-width:430px){
+    .field-grid,.outputs{grid-template-columns:1fr 1fr}
+    .output strong{font-size:1.08rem}
+    .row-actions button{padding:6px 8px}
+  }
+  @media print{
+    .toolbar,.row-actions,.section-head .tools,.overlay,.status{display:none!important}
+    .timeline-panel{position:static;box-shadow:none}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="toolbar">
+    <div class="group">
+      <button type="button" id="addGeneral" class="primary">＋ 一般武器列</button>
+      <button type="button" id="addCarrier" class="primary">＋ 航母列</button>
+      <button type="button" id="addEnemy" class="primary">＋ 敵人列</button>
+      <button type="button" id="openDb">資料庫／更新</button>
+      <button type="button" id="downloadHtml">下載離線 HTML</button>
+      <button type="button" id="exportPng">匯出圖片</button>
+      <button type="button" id="exportPdf">匯出 PDF</button>
+      <button type="button" id="clearAllBtn" class="danger">清除全部（重置計算器）</button>
+    </div>
+    <div class="hint">上半時間軸、下半欄位表；列順序就是站位順序。<br><span class="save-state" id="saveStateHint">欄位會自動保存於此裝置</span></div>
+  </div>
+
+  <section class="panel timeline-panel" aria-label="CD 時間軸">
+    <div class="section-head">
+      <h2>時間軸</h2>
+      <div class="tools">
+        <label style="display:flex;align-items:center;gap:6px">輪次
+          <select id="roundsSelect" aria-label="顯示輪次">
+            <option value="1">1 輪</option><option value="2">2 輪</option><option value="3" selected>3 輪</option>
+            <option value="4">4 輪</option><option value="5">5 輪</option><option value="6">6 輪</option>
+          </select>
+        </label>
+        <button type="button" class="small" id="zoomOut" aria-label="縮小時間軸">−</button>
+        <button type="button" class="small" id="zoomIn" aria-label="放大時間軸">＋</button>
+        <button type="button" class="small" id="fitView">符合全部</button>
+        <button type="button" class="small" id="toggleTimeline">收合</button>
+        <span class="view-readout mono" id="viewReadout"></span>
+      </div>
+    </div>
+    <div id="timelineBody">
+      <div class="legend">
+        <span><i class="swatch"></i>實際開炮／起飛</span>
+        <span><i class="swatch target"></i>目標 CD 時間點</span>
+        <span><i class="swatch delay"></i>公共 CD 鎖定（畫在開炮者後方）</span>
+        <span><i class="swatch orig"></i>原始 CD 時間點（未被公共 CD 推遲）</span>
+        <span><i class="swatch enemy"></i>敵人固定時間點</span>
+        <span>公共 CD：跨射 1.0s、魚雷 0.5s、空襲 0.5s；前搖不計。</span>
+        <span>滾輪／雙指縮放，拖曳平移。</span>
+      </div>
+      <div class="timeline-grid" id="timelineGrid">
+        <div class="timeline-labels" id="timelineLabels"></div>
+        <div class="canvas-box"><canvas id="timelineCanvas" aria-label="各角色 CD 時間軸圖"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rows" id="rows" aria-label="調速欄位表"></section>
+
+  <section class="panel formula">
+    <h2>公式與語意</h2>
+    <p>一般武器：<code>實際CD = C × √(200/(100+(B+F+G+H)×(1+I/100))) × (1-(D+E)/100)</code>。設備與角色減 CD 是相加後一次扣除。</p>
+    <p>航母：<code>實際CD = 2.2 × Σ(數量×飛機CD)/總數量 × √(200/(100+(B+J+K+L)×(1+M/100))) × (1-(I+N)/100)</code>。</p>
+    <p>「所需角色外裝填總量」沿用原表反推：只減角色裝填 B，所以它代表武器／飛機、科技與貓合計需要配到的量；旁邊的差值是它減目前已填的角色外裝填，正數代表還差、負數代表可少配。</p>
+    <p>時間軸簡化為裝填完成 → 開炮／起飛 → 公共 CD → 下一輪。公共 CD 色帶畫在開炮者那一列、緊跟開炮時間點後面，表示這段時間同類型武器被鎖住；被推遲者以灰色空心菱形標原始 CD 時間點（原本裝填完成、未被公共 CD 推遲的時間，旁邊標「原始CD」秒數），開炮點顯示後移後的實際時間。一般武器被推遲後，下一輪從實際開炮時間重新裝填；航母下一輪仍按原本 CD 軸，不把上一輪推遲傳下去。</p>
+    <p>敵人列只有名稱、固定間隔與起始時間（預設等於間隔）：輸入 20 就是 20、40、60…每 20 秒一槓，不參與公共 CD、不被推遲。</p>
+  </section>
+</main>
+
+<div class="overlay" id="dbOverlay" role="dialog" aria-modal="true" aria-labelledby="dbTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="dbTitle">資料庫／更新</h2>
+      <button type="button" id="closeDb">關閉</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="dbSummary"></p>
+      <p class="hint" id="dbBasis"></p>
+      <p class="hint">選角色／武器／飛機時輸入關鍵字即時搜尋（繁體、簡體皆可），帶入後仍可手改。更新方式有三種：直接向海事局 Wiki 抓最新資料、匯入 JSON 資料包、或從你提供的 JSON 網址抓取；下載離線 HTML 會把目前欄位與資料庫一起封裝進單一檔案。</p>
+
+      <div class="db-actions">
+        <div class="db-box">
+          <h3>直接更新海事局最新資料</h3>
+          <span class="hint">連網向海事局 Wiki 逐分類抓取最新角色裝填、武器／飛機 +10 強滿射速與帶裝填設備，成功後取代目前資料庫、更新版本日期並存入此裝置，下次開啟自動載入。約需十餘秒；任何一步失敗都不會動到目前資料庫，可改用 JSON 資料包匯入。</span>
+          <button type="button" id="updateWikiBtn" class="primary">直接更新海事局最新資料</button>
+          <div class="hint db-update-status" id="dbUpdateStatus" aria-live="polite"></div>
+        </div>
+        <div class="db-box">
+          <h3>匯入／匯出資料包</h3>
+          <button type="button" id="importJsonBtn">匯入 JSON 檔</button>
+          <input type="file" id="importJsonFile" accept="application/json,.json" class="hidden">
+          <button type="button" id="exportJsonBtn">匯出目前 JSON</button>
+          <button type="button" id="downloadHtml2">下載目前離線 HTML</button>
+          <button type="button" id="resetExamples">還原範例列與內嵌資料庫</button>
+        </div>
+        <div class="db-box">
+          <h3>從網址更新 JSON</h3>
+          <label>JSON 網址<input id="fetchUrl" type="url" placeholder="https://example.com/azur-lane-db.json"></label>
+          <button type="button" id="fetchJsonBtn">抓取並套用</button>
+          <span class="hint">對方伺服器需允許跨來源讀取（CORS）；被擋時改用匯入檔案。</span>
+        </div>
+        <div class="db-box">
+          <h3>資料來源</h3>
+          <a href="https://wiki.biligame.com/blhx/%E8%88%B0%E8%88%B9%E5%AE%9A%E4%BD%8D%E7%AD%9B%E9%80%89" target="_blank" rel="noopener">海事局 Wiki：艦船定位篩選（角色裝填）</a>
+          <a href="https://wiki.biligame.com/blhx/%E8%88%B0%E7%82%AE" target="_blank" rel="noopener">海事局 Wiki：艦炮</a>
+          <a href="https://wiki.biligame.com/blhx/%E9%B1%BC%E9%9B%B7" target="_blank" rel="noopener">海事局 Wiki：魚雷</a>
+          <a href="https://wiki.biligame.com/blhx/%E9%98%B2%E7%A9%BA%E7%82%AE" target="_blank" rel="noopener">海事局 Wiki：防空炮</a>
+          <a href="https://wiki.biligame.com/blhx/%E8%88%B0%E8%BD%BD%E6%9C%BA" target="_blank" rel="noopener">海事局 Wiki：艦載機</a>
+          <a href="https://wiki.biligame.com/blhx/%E8%AE%BE%E5%A4%87" target="_blank" rel="noopener">海事局 Wiki：設備</a>
+          <span class="hint">公式與範例列以你的原表為準，範例列數值不被資料庫覆寫。</span>
+        </div>
+      </div>
+
+      <div class="db-actions">
+        <div class="db-box">
+          <h3>角色資料</h3>
+          <input type="search" id="dbSearchCharacters" placeholder="搜尋角色（繁簡皆可）" aria-label="搜尋角色資料">
+          <div class="hint" id="dbNoteCharacters"></div>
+          <div class="db-list" id="dbCharacters"></div>
+          <form class="inline-form" id="addCharacterForm">
+            <label>名稱<input name="name" required></label>
+            <div class="two">
+              <label>裝填<input name="reload" type="number" step="any"></label>
+              <label>艦種<input name="shipType" placeholder="戰列／航母／重巡"></label>
+            </div>
+            <label>飛機數量（航母用，逗號分隔）<input name="planeCounts" placeholder="3,3,3"></label>
+            <button type="submit">加入角色</button>
+          </form>
+        </div>
+        <div class="db-box">
+          <h3>武器資料</h3>
+          <input type="search" id="dbSearchWeapons" placeholder="搜尋武器（繁簡皆可）" aria-label="搜尋武器資料">
+          <div class="hint" id="dbNoteWeapons"></div>
+          <div class="db-list" id="dbWeapons"></div>
+          <form class="inline-form" id="addWeaponForm">
+            <label>名稱<input name="name" required></label>
+            <div class="two">
+              <label>武器 CD<input name="cd" type="number" step="any" required></label>
+              <label>武器裝填<input name="reload" type="number" step="any" value="0"></label>
+            </div>
+            <label>武器類型
+              <select name="weaponType">
+                <option value="cross">跨射武器（公共 CD 1.0s）</option>
+                <option value="torpedo">魚雷武器（公共 CD 0.5s）</option>
+                <option value="airstrike">空襲武器（公共 CD 0.5s）</option>
+                <option value="none">一般武器（無公共 CD）</option>
+              </select>
+            </label>
+            <button type="submit">加入武器</button>
+          </form>
+        </div>
+        <div class="db-box">
+          <h3>飛機資料</h3>
+          <input type="search" id="dbSearchPlanes" placeholder="搜尋飛機（繁簡皆可）" aria-label="搜尋飛機資料">
+          <div class="hint" id="dbNotePlanes"></div>
+          <div class="db-list" id="dbPlanes"></div>
+          <form class="inline-form" id="addPlaneForm">
+            <label>名稱<input name="name" required></label>
+            <div class="two">
+              <label>飛機 CD<input name="cd" type="number" step="any" required></label>
+              <label>飛機裝填<input name="reload" type="number" step="any" value="0"></label>
+            </div>
+            <label>類型<input name="planeType" placeholder="戰鬥機／轟炸機／魚雷機"></label>
+            <button type="submit">加入飛機</button>
+          </form>
+        </div>
+      </div>
+
+      <details>
+        <summary>JSON 資料包格式</summary>
+        <pre>{
+  "db": {
+    "characters": [
+      {"name":"歐根親王","reload":185,"shipType":"重巡","planeCounts":[0,0,0],"alias":"欧根亲王","slots":""}
+    ],
+    "weapons": [
+      {"name":"三聯裝406mm主炮Mk6T3","cd":24.02,"reload":0,"weaponType":"cross","category":"戰列炮","alias":"三联装406mm主炮Mk6T3"}
+    ],
+    "planes": [
+      {"name":"F4U海盜T3","cd":11.03,"reload":0,"planeType":"戰鬥機","alias":"F4U海盗T3"}
+    ]
+  },
+  "rows": [],
+  "settings": {"rounds":3}
+}</pre>
+        <p class="hint">weaponType 可用 cross、torpedo、airstrike、none（判斷公共 CD）；category 是艦炮／魚雷／防空炮／設備等分類，alias 是簡體別名（搜尋用），slots 是航母槽位說明，皆可省略。只給 db 時只換資料庫；同時給 rows 時會連欄位列一起換。</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="exportOverlay" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal export-modal">
+    <div class="modal-head">
+      <h2 id="exportTitle">匯出完成</h2>
+      <button type="button" id="closeExport">關閉</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="exportHint"></p>
+      <div class="export-preview hidden" id="exportPreviewBox"><img id="exportPreviewImg" alt="匯出報告預覽"></div>
+      <div class="export-actions">
+        <button type="button" id="exportShareBtn" class="primary">分享／儲存檔案</button>
+      </div>
+      <p class="hint">圖片可長按上方預覽儲存到相簿（桌面瀏覽器可右鍵儲存圖片）；PDF 或其他檔案請按「分享／儲存檔案」存到檔案 App。若此環境不支援分享，請長按／右鍵預覽圖儲存。</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="clearOverlay" role="alertdialog" aria-modal="true" aria-labelledby="clearTitle" aria-describedby="clearBody">
+  <div class="modal confirm-modal">
+    <div class="modal-head">
+      <h2 id="clearTitle">清除全部（重置計算器）</h2>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="clearBody"></p>
+      <div class="confirm-actions">
+        <button type="button" id="clearCancelBtn">取消</button>
+        <button type="button" id="clearNextBtn" class="danger">繼續清除</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status" id="status" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const EMBEDDED_STATE = /*__EMBEDDED_STATE__*/null; //__EMBEDDED_STATE_END__
+
+const WEAPON_TYPES = {
+  cross:{label:'跨射武器（後排主炮）', gcd:1.0},
+  torpedo:{label:'魚雷武器', gcd:0.5},
+  airstrike:{label:'空襲武器', gcd:0.5},
+  none:{label:'一般武器（無公共 CD）', gcd:0}
+};
+
+const DB_META = {
+  date:'2026-12-19',
+  source:'碧藍海事局 Wiki（wiki.biligame.com/blhx）艦船定位篩選／艦炮／魚雷／防空炮／艦載機／設備',
+  characterBasis:'角色裝填基準：125 級、滿破滿強化（滿改）、好感度愛；改造角色另列「·改」；航母飛機數量為滿破槽位數量（非飛機槽計 0，槽位組成見選單說明）',
+  equipmentBasis:'裝備+10強滿：武器 CD、飛機 CD 為強滿（+10）標準射速，帶裝填設備的裝填值為 +10 強滿值',
+  note:'艦炮／魚雷／防空炮／飛機本身無裝填屬性（裝填 0），選入時不覆寫手填的武器裝填 F／J；帶裝填的設備選入只帶裝填、不改武器 CD 與類型。名稱已轉繁體，搜尋繁簡皆可；範例列維持原表數值，不被資料庫覆寫。'
+};
+/* 內嵌資料庫（2026-12-19 自海事局 Wiki SMW 語意查詢抓取）：
+   角色 [名稱,裝填,艦種,飛機槽位數量,簡體別名,槽位說明] 共 1018 筆（908 艦＋110 改造·改）
+   武器 [名稱,CD,裝填,公共CD類型,分類,簡體別名] 共 506 筆（艦炮296＋魚雷80＋防空炮119＋帶裝填設備11）
+   飛機 [名稱,CD,種類,簡體別名] 共 177 筆（戰鬥機71＋轟炸機43＋魚雷機46＋水上機9＋反潛機8） */
+const DB_CHARACTERS=[["泛用型布里",118,"驅逐",null],["試作型布里MKII",118,"驅逐",null,"试作型布里MKII"],["特裝型布里MKIII",118,"驅逐",null,"特装型布里MKIII"],["杜威",191,"驅逐",null],["卡辛",193,"驅逐",null],["卡辛·改",213,"驅逐",null],["唐斯",193,"驅逐",null],["唐斯·改",213,"驅逐",null],["格里德利",204,"驅逐",null],["克雷文",199,"驅逐",null],["麥考爾",199,"驅逐",null,"麦考尔"],["莫里",210,"驅逐",null],["莫里·改",210,"驅逐",null],["弗萊徹",199,"驅逐",null,"弗莱彻"],["威廉·D·波特",243,"驅逐",null],["查爾斯·奧斯本",218,"驅逐",null,"查尔斯·奥斯本"],["查爾斯·奧斯本·改",218,"驅逐",null,"查尔斯·奥斯本"],["柴契爾",212,"驅逐",null,"撒切尔"],["奧利克",207,"驅逐",null,"奥利克"],["富特",199,"驅逐",null],["斯彭斯",199,"驅逐",null],["本森",207,"驅逐",null],["拉菲",223,"驅逐",null],["拉菲·改",223,"驅逐",null],["西姆斯",207,"驅逐",null],["西姆斯·改",222,"驅逐",null],["哈曼",207,"驅逐",null],["哈曼·改",227,"驅逐",null],["埃爾德里奇",234,"驅逐",null,"埃尔德里奇"],["埃爾德里奇·改",234,"驅逐",null,"埃尔德里奇"],["奧馬哈",185,"輕巡",null,"奥马哈"],["羅利",185,"輕巡",null,"罗利"],["布魯克林",183,"輕巡",null,"布鲁克林"],["菲尼克斯",183,"輕巡",null],["海倫娜",188,"輕巡",null,"海伦娜"],["海倫娜·改",193,"輕巡",null,"海伦娜"],["亞特蘭大",181,"輕巡",null,"亚特兰大"],["朱諾",181,"輕巡",null,"朱诺"],["朱諾·改",186,"輕巡",null,"朱诺"],["聖地牙哥",193,"輕巡",null,"圣地亚哥"],["聖地牙哥·改",213,"輕巡",null,"圣地亚哥"],["克利夫蘭",191,"輕巡",null,"克利夫兰"],["哥倫比亞",190,"輕巡",null,"哥伦比亚"],["彭薩科拉",162,"重巡",null,"彭萨科拉"],["鹽湖城",162,"重巡",null,"盐湖城"],["北安普敦",169,"重巡",null],["芝加哥",169,"重巡",null],["休斯敦",174,"重巡",null],["波特蘭",172,"重巡",null,"波特兰"],["波特蘭·改",172,"重巡",null,"波特兰"],["印第安納波利斯",177,"重巡",null,"印第安纳波利斯"],["阿斯托利亞",163,"重巡",null,"阿斯托利亚"],["昆西",163,"重巡",null],["文森斯",163,"重巡",null],["威奇塔",182,"重巡",null],["巴爾的摩",186,"重巡",null,"巴尔的摩"],["內華達",134,"戰列",null,"内华达"],["內華達·改",154,"戰列",null,"内华达"],["俄克拉荷馬",134,"戰列",null,"俄克拉荷马"],["俄克拉荷馬·改",154,"戰列",null,"俄克拉荷马"],["賓夕法尼亞",139,"戰列",null,"宾夕法尼亚"],["亞利桑那",141,"戰列",null,"亚利桑那"],["田納西",141,"戰列",null,"田纳西"],["加利福尼亞",141,"戰列",null,"加利福尼亚"],["科羅拉多",151,"戰列",null,"科罗拉多"],["科羅拉多·改",176,"戰列",null,"科罗拉多"],["馬里蘭",148,"戰列",null,"马里兰"],["馬里蘭·改",173,"戰列",null,"马里兰"],["西維吉尼亞",151,"戰列",null,"西弗吉尼亚"],["西維吉尼亞·改",176,"戰列",null,"西弗吉尼亚"],["北卡羅來納",161,"戰列",null,"北卡罗来纳"],["華盛頓",161,"戰列",null,"华盛顿"],["南達科他",161,"戰列",null,"南达科他"],["印第安納",172,"戰列",null,"印第安纳"],["新澤西",172,"戰列",null,"新泽西"],["長島",185,"輕航",[3,3,0],"长岛","戰鬥機×3／轟炸機×3／防空炮×1"],["長島·改",190,"輕航",[3,3,0],"长岛","戰鬥機×3／轟炸機×3／防空炮×1"],["博格",181,"輕航",[3,3,0],"","戰鬥機×3／轟炸機×3／防空炮×1"],["博格·改",186,"輕航",[3,3,0],"","戰鬥機×3／轟炸機×3／防空炮×1"],["蘭利",125,"輕航",[3,3,2],"兰利","戰鬥機×3／戰鬥機×3／轟炸機×2"],["蘭利·改",130,"輕航",[3,3,2],"兰利","戰鬥機×3／戰鬥機×3／轟炸機×2"],["列克星敦",112,"航母",[2,3,3],"","戰鬥機×2／轟炸機×3／轟炸機×3"],["薩拉托加",112,"航母",[2,3,3],"萨拉托加","戰鬥機×2／轟炸機×3／轟炸機×3"],["薩拉托加·改",132,"航母",[2,3,3],"萨拉托加","戰鬥機×2／轟炸機×3／轟炸機×3"],["突擊者",132,"輕航",[2,3,3],"突击者","魚雷機×2／轟炸機×3／轟炸機×3"],["突擊者·改",137,"輕航",[2,3,3],"突击者","魚雷機×2／轟炸機×3／轟炸機×3"],["約克城",123,"航母",[3,3,2],"约克城","戰鬥機×3／轟炸機×3／魚雷機×2"],["企業",134,"航母",[3,3,2],"企业","戰鬥機×3／轟炸機×3／魚雷機×2"],["大黃蜂",123,"航母",[3,3,2],"大黄蜂","戰鬥機×3／轟炸機×3／魚雷機×2"],["胡蜂",119,"航母",[3,3,2],"","戰鬥機×3／轟炸機×3／魚雷機×2"],["女灶神",171,"維修",null],["女將",194,"驅逐",null,"女将"],["女將·改",194,"驅逐",null,"女将"],["阿卡司塔",196,"驅逐",null],["阿卡司塔·改",196,"驅逐",null],["熱心",196,"驅逐",null,"热心"],["熱心·改",196,"驅逐",null,"热心"],["小獵兔犬",193,"驅逐",null,"小猎兔犬"],["大鬥犬",193,"驅逐",null,"大斗犬"],["彗星",193,"驅逐",null],["彗星·改",198,"驅逐",null],["新月",193,"驅逐",null],["新月·改",193,"驅逐",null],["小天鵝",193,"驅逐",null,"小天鹅"],["小天鵝·改",193,"驅逐",null,"小天鹅"],["狐提",194,"驅逐",null],["狐提·改",194,"驅逐",null],["命運女神",197,"驅逐",null,"命运女神"],["命運女神·改",197,"驅逐",null,"命运女神"],["格倫維爾",204,"驅逐",null,"格伦维尔"],["螢火蟲",204,"驅逐",null,"萤火虫"],["螢火蟲·改",204,"驅逐",null,"萤火虫"],["勇敢",204,"驅逐",null],["勇敢·改",204,"驅逐",null],["敵對",207,"驅逐",null,"敌对"],["獵人",199,"驅逐",null,"猎人"],["標槍",210,"驅逐",null,"标枪"],["標槍·改",210,"驅逐",null,"标枪"],["天后",204,"驅逐",null],["吸血鬼",199,"驅逐",null],["利安得",174,"輕巡",null],["利安得·改",179,"輕巡",null],["阿基里斯",177,"輕巡",null],["阿基里斯·改",182,"輕巡",null],["阿賈克斯",177,"輕巡",null,"阿贾克斯"],["阿賈克斯·改",182,"輕巡",null,"阿贾克斯"],["黛朵",196,"輕巡",null],["南安普頓",174,"輕巡",null,"南安普顿"],["謝菲爾德",185,"輕巡",null,"谢菲尔德"],["曼徹斯特",177,"輕巡",null,"曼彻斯特"],["格羅斯特",178,"輕巡",null,"格罗斯特"],["愛丁堡",178,"輕巡",null,"爱丁堡"],["貝爾法斯特",185,"輕巡",null,"贝尔法斯特"],["貝爾法斯特·改",185,"輕巡",null,"贝尔法斯特"],["阿瑞托莎",190,"輕巡",null],["加拉蒂亞",190,"輕巡",null,"加拉蒂亚"],["歐若拉",197,"輕巡",null,"欧若拉"],["倫敦",167,"重巡",null,"伦敦"],["倫敦·改",167,"重巡",null,"伦敦"],["什羅普郡",162,"重巡",null,"什罗普郡"],["什羅普郡·改",167,"重巡",null,"什罗普郡"],["肯特",162,"重巡",null],["薩福克",162,"重巡",null,"萨福克"],["薩福克·改",167,"重巡",null,"萨福克"],["諾福克",162,"重巡",null,"诺福克"],["多塞特郡",167,"重巡",null],["約克",178,"重巡",null,"约克"],["約克·改",193,"重巡",null,"约克"],["埃克塞特",178,"重巡",null],["埃克塞特·改",193,"重巡",null],["聲望",158,"戰巡",null,"声望"],["反擊",155,"戰巡",null,"反击"],["胡德",161,"戰巡",null],["伊莉莎白女王",147,"戰列",null,"伊丽莎白女王"],["厭戰",161,"戰列",null,"厌战"],["厭戰·改",181,"戰列",null,"厌战"],["納爾遜",151,"戰列",null,"纳尔逊"],["納爾遜·改",171,"戰列",null,"纳尔逊"],["羅德尼",151,"戰列",null,"罗德尼"],["英王喬治五世",158,"戰列",null,"英王乔治五世"],["威爾斯親王",158,"戰列",null,"威尔士亲王"],["約克公爵",155,"戰列",null,"约克公爵"],["前衛",178,"戰列",null,"前卫"],["獅",181,"戰列",null,"狮"],["競技神",175,"輕航",[3,3,0],"竞技神","魚雷機×3／魚雷機×3／防空炮×1"],["競技神·改",195,"輕航",[3,3,0],"竞技神","魚雷機×3／魚雷機×3／防空炮×1"],["獨角獸",183,"輕航",[3,3,0],"独角兽","戰鬥機×3／魚雷機×3／防空炮×1"],["獨角獸·改",188,"輕航",[3,3,0],"独角兽","戰鬥機×3／魚雷機×3／防空炮×1"],["鷹",114,"航母",[3,3,2],"鹰","戰鬥機×3／魚雷機×3／輕巡炮、轟炸機×2"],["皇家方舟",119,"航母",[3,3,2],"","魚雷機×3／魚雷機×3／轟炸機×2"],["皇家方舟·改",134,"航母",[3,3,2],"","魚雷機×3／魚雷機×3／轟炸機×2"],["光輝",119,"航母",[3,3,2],"光辉","戰鬥機×3／戰鬥機×3／魚雷機×2"],["勝利",105,"航母",[2,3,3],"胜利","戰鬥機×2／轟炸機×3／魚雷機×3"],["可畏",119,"航母",[2,3,3],"","戰鬥機、轟炸機×2／魚雷機×3／魚雷機×3"],["光榮",110,"航母",[3,2,2],"光荣","戰鬥機×3／魚雷機×2／魚雷機×2"],["黑暗界",147,"重炮",null],["恐怖",147,"重炮",null],["吹雪",216,"驅逐",null],["白雪",216,"驅逐",null],["深雪",216,"驅逐",null],["綾波",216,"驅逐",null,"绫波"],["綾波·改",231,"驅逐",null,"绫波"],["曉",213,"驅逐",null,"晓"],["響",218,"驅逐",null,"响"],["雷",213,"驅逐",null],["電",213,"驅逐",null,"电"],["白露",199,"驅逐",null],["白露·改",199,"驅逐",null],["夕立",229,"驅逐",null],["夕立·改",229,"驅逐",null],["時雨",215,"驅逐",null,"时雨"],["時雨·改",215,"驅逐",null,"时雨"],["雪風",226,"驅逐",null,"雪风"],["陽炎",204,"驅逐",null,"阳炎"],["陽炎·改",224,"驅逐",null,"阳炎"],["不知火",199,"驅逐",null],["不知火·改",199,"驅逐",null],["天津風",226,"驅逐",null,"天津风"],["野分",213,"驅逐",null],["初春",199,"驅逐",null],["初春·改",199,"驅逐",null],["若葉",199,"驅逐",null,"若叶"],["初霜",199,"驅逐",null],["初霜·改",199,"驅逐",null],["有明",199,"驅逐",null],["有明·改",199,"驅逐",null],["夕暮",199,"驅逐",null],["夕暮·改",199,"驅逐",null],["黑潮",204,"驅逐",null],["親潮",204,"驅逐",null,"亲潮"],["夕張",185,"輕巡",null,"夕张"],["夕張·改",205,"輕巡",null,"夕张"],["長良",175,"輕巡",null,"长良"],["五十鈴",178,"輕巡",null,"五十铃"],["五十鈴·改",178,"輕巡",null,"五十铃"],["名取",185,"輕巡",null],["由良",185,"輕巡",null],["鬼怒",183,"輕巡",null],["鬼怒·改",188,"輕巡",null],["阿武隈",175,"輕巡",null],["阿武隈·改",180,"輕巡",null],["最上",191,"輕巡",null],["最上·改",190,"重巡",null],["三隈",191,"輕巡",null],["古鷹",166,"重巡",null,"古鹰"],["古鷹·改",171,"重巡",null,"古鹰"],["加古",166,"重巡",null],["加古·改",171,"重巡",null],["青葉",166,"重巡",null,"青叶"],["衣笠",166,"重巡",null],["筑摩",183,"重巡",null],["妙高",166,"重巡",null],["那智",166,"重巡",null],["那智·改",171,"重巡",null],["足柄",171,"重巡",null],["羽黑",166,"重巡",null],["高雄",177,"重巡",null],["愛宕",177,"重巡",null,"爱宕"],["摩耶",177,"重巡",null],["鳥海",177,"重巡",null,"鸟海"],["金剛",161,"戰巡",null,"金刚"],["比叡",162,"戰巡",null],["榛名",161,"戰巡",null],["霧島",162,"戰巡",null,"雾岛"],["扶桑",140,"戰列",null],["扶桑·改",136,"航戰",null],["山城",140,"戰列",null],["山城·改",136,"航戰",null],["伊勢",143,"戰列",null,"伊势"],["伊勢·改",134,"航戰",null,"伊势"],["日向",143,"戰列",null],["日向·改",134,"航戰",null],["長門",148,"戰列",null,"长门"],["陸奧",147,"戰列",null,"陆奥"],["紀伊",147,"戰列",null,"纪伊"],["土佐",147,"戰列",null],["武藏",156,"戰列",null],["飛鷹",160,"輕航",[2,3,2],"飞鹰","戰鬥機×2／轟炸機×3／魚雷機×2"],["隼鷹",160,"輕航",[2,2,3],"隼鹰","戰鬥機×2／轟炸機×2／魚雷機×3"],["鳳翔",178,"輕航",[0,3,3],"凤翔","輕巡炮×1／戰鬥機×3／魚雷機×3"],["瑞鳳",197,"輕航",[3,3,0],"瑞凤","戰鬥機×3／魚雷機×3／防空炮×1"],["祥鳳",180,"輕航",[3,3,0],"祥凤","轟炸機×3／魚雷機×3／防空炮×1"],["祥鳳·改",185,"輕航",[3,3,0],"祥凤","轟炸機×3／魚雷機×3／防空炮×1"],["龍驤",181,"輕航",[3,3,0],"龙骧","戰鬥機×3／魚雷機×3／防空炮×1"],["赤城",132,"航母",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["加賀",132,"航母",[3,2,3],"加贺","戰鬥機×3／轟炸機×2／魚雷機×3"],["蒼龍",123,"航母",[3,3,2],"苍龙","戰鬥機×3／轟炸機×3／魚雷機×2"],["蒼龍·改",143,"航母",[3,3,2],"苍龙","戰鬥機×3／轟炸機×3／魚雷機×2"],["飛龍",123,"航母",[3,2,3],"飞龙","戰鬥機×3／轟炸機×2／魚雷機×3"],["飛龍·改",143,"航母",[3,2,3],"飞龙","戰鬥機×3／轟炸機×2／魚雷機×3"],["翔鶴",121,"航母",[2,2,4],"翔鹤","戰鬥機×2／轟炸機×2／魚雷機×4"],["瑞鶴",121,"航母",[2,3,3],"瑞鹤","戰鬥機×2／轟炸機×3／魚雷機×3"],["大鳳",121,"航母",[2,3,3],"大凤","戰鬥機×2／轟炸機×3／魚雷機×3"],["信濃",128,"航母",[2,3,4],"信浓","戰鬥機、轟炸機、魚雷機×2／轟炸機×3／魚雷機×4"],["明石",183,"維修",null],["Z1",210,"驅逐",null],["Z1·改",210,"驅逐",null],["Z23",202,"驅逐",null],["Z23·改",202,"驅逐",null],["Z25",193,"驅逐",null],["柯尼斯堡",177,"輕巡",null],["卡爾斯魯厄",177,"輕巡",null,"卡尔斯鲁厄"],["卡爾斯魯厄·改",182,"輕巡",null,"卡尔斯鲁厄"],["科隆",177,"輕巡",null],["科隆·改",182,"輕巡",null],["萊比錫",188,"輕巡",null,"莱比锡"],["萊比錫·改",193,"輕巡",null,"莱比锡"],["希佩爾海軍上將",178,"重巡",null,"希佩尔海军上将"],["希佩爾海軍上將·改",193,"重巡",null,"希佩尔海军上将"],["布呂歇爾",185,"重巡",null,"布吕歇尔"],["歐根親王",185,"重巡",null,"欧根亲王"],["德意志",178,"重巡",null],["斯佩伯爵海軍上將",177,"重巡",null,"斯佩伯爵海军上将"],["沙恩霍斯特",160,"戰巡",null],["格奈森瑙",160,"戰巡",null],["俾斯麥",155,"戰列",null,"俾斯麦"],["提爾比茨",152,"戰列",null,"提尔比茨"],["齊柏林伯爵",129,"航母",[2,3,3],"齐柏林伯爵","戰鬥機×2／轟炸機×3／轟炸機、魚雷機×3"],["鞍山",204,"驅逐",null],["鞍山·改",204,"驅逐",null],["撫順",204,"驅逐",null,"抚顺"],["撫順·改",204,"驅逐",null,"抚顺"],["長春",202,"驅逐",null,"长春"],["長春·改",202,"驅逐",null,"长春"],["太原",202,"驅逐",null],["太原·改",202,"驅逐",null],["逸仙",185,"輕巡",null],["逸仙·改",190,"輕巡",null],["寧海",185,"輕巡",null,"宁海"],["寧海·改",190,"輕巡",null,"宁海"],["平海",185,"輕巡",null],["平海·改",190,"輕巡",null],["阿芙樂爾",152,"輕巡",null,"阿芙乐尔"],["貝利",207,"驅逐",null,"贝利"],["貝利·改",227,"驅逐",null,"贝利"],["Z19",204,"驅逐",null],["Z20",199,"驅逐",null],["Z21",199,"驅逐",null],["Z46",215,"驅逐",null],["島風",228,"驅逐",null,"岛风"],["神風",212,"驅逐",null,"神风"],["神風·改",232,"驅逐",null,"神风"],["松風",205,"驅逐",null,"松风"],["松風·改",225,"驅逐",null,"松风"],["睦月",199,"驅逐",null],["睦月·改",219,"驅逐",null],["如月",199,"驅逐",null],["如月·改",219,"驅逐",null],["卯月",199,"驅逐",null],["水無月",199,"驅逐",null,"水无月"],["文月",204,"驅逐",null],["長月",204,"驅逐",null,"长月"],["三日月",199,"驅逐",null],["海風",202,"驅逐",null,"海风"],["山風",202,"驅逐",null,"山风"],["江風",220,"驅逐",null,"江风"],["清波",213,"驅逐",null],["新月JP",213,"驅逐",null],["春月",213,"驅逐",null],["宵月",213,"驅逐",null],["拉德福特",204,"驅逐",null],["傑金斯",204,"驅逐",null,"杰金斯"],["尼古拉斯",210,"驅逐",null],["尼古拉斯·改",210,"驅逐",null],["里奇蒙",185,"輕巡",null,"里士满"],["火奴魯魯",183,"輕巡",null,"火奴鲁鲁"],["聖路易斯",188,"輕巡",null,"圣路易斯"],["聖路易斯·改",193,"輕巡",null,"圣路易斯"],["丘比特",204,"驅逐",null],["澤西",204,"驅逐",null,"泽西"],["川內",188,"輕巡",null,"川内"],["川內·改",193,"輕巡",null,"川内"],["神通",194,"輕巡",null],["神通·改",199,"輕巡",null],["那珂",188,"輕巡",null],["浦風",204,"驅逐",null,"浦风"],["磯風",204,"驅逐",null,"矶风"],["濱風",204,"驅逐",null,"滨风"],["濱風·改",204,"驅逐",null,"滨风"],["谷風",199,"驅逐",null,"谷风"],["谷風·改",199,"驅逐",null,"谷风"],["三笠",166,"戰列",null],["阿賀野",171,"輕巡",null,"阿贺野"],["能代",183,"輕巡",null],["酒匂",182,"輕巡",null],["無敵",204,"驅逐",null,"无敌"],["火槍手",204,"驅逐",null,"火枪手"],["斐濟",185,"輕巡",null,"斐济"],["牙買加",185,"輕巡",null,"牙买加"],["蒙彼利埃",196,"輕巡",null],["丹佛",188,"輕巡",null],["朝潮",199,"驅逐",null],["大潮",199,"驅逐",null],["滿潮",199,"驅逐",null,"满潮"],["荒潮",199,"驅逐",null],["小貝法",188,"輕巡",null,"小贝法"],["阿貝克隆比",150,"重炮",null,"阿贝克隆比"],["蘇塞克斯",162,"重巡",null,"苏塞克斯"],["伊19",112,"潛艇",null],["伊26",110,"潛艇",null],["伊58",80,"潛艇",null],["U-81",110,"潛艇",null],["鰷魚",91,"潛艇",null,"鲦鱼"],["U-47",112,"潛艇",null],["U-557",85,"潛艇",null],["Z35",204,"驅逐",null],["Z18",204,"驅逐",null],["凱旋",210,"驅逐",null,"凯旋"],["福爾班",196,"驅逐",null,"福尔班"],["福爾班·改",196,"驅逐",null,"福尔班"],["埃米爾·貝爾汀",175,"輕巡",null,"埃米尔·贝尔汀"],["埃米爾·貝爾汀·改",180,"輕巡",null,"埃米尔·贝尔汀"],["絮庫夫",77,"潛艇",null,"絮库夫"],["勒馬爾",196,"驅逐",null,"勒马尔"],["勒馬爾·改",196,"驅逐",null,"勒马尔"],["敦刻爾克",166,"戰巡",null,"敦刻尔克"],["讓·巴爾",182,"戰列",null,"让·巴尔"],["麻薩諸塞",158,"戰列",null,"马萨诸塞"],["布什",204,"驅逐",null],["半人馬",162,"輕航",[2,2,4],"半人马","戰鬥機×2／戰鬥機×2／魚雷機×4"],["艾塞克斯",132,"航母",[3,3,2],"埃塞克斯 埃塞克斯","戰鬥機×3／戰鬥機、轟炸機、魚雷機×3／魚雷機×2"],["艾塞克斯·改",152,"航母",[3,3,2],"埃塞克斯 埃塞克斯","戰鬥機×3／戰鬥機、轟炸機、魚雷機×3／魚雷機×2"],["大青花魚",96,"潛艇",null,"大青花鱼"],["魯莽",194,"驅逐",null,"鲁莽"],["孟菲斯",188,"輕巡",null],["紐卡斯爾",181,"輕巡",null,"纽卡斯尔"],["紐卡斯爾·改",196,"輕巡",null,"纽卡斯尔"],["霍比",207,"驅逐",null],["科爾克",207,"驅逐",null,"科尔克"],["明尼阿波利斯",185,"重巡",null],["黑澤伍德",199,"驅逐",null,"黑泽伍德"],["康克德",188,"輕巡",null],["天城",150,"戰巡",null],["加賀BB",151,"戰列",null,"加贺BB"],["旗風",205,"驅逐",null,"旗风"],["卷波",218,"驅逐",null],["天狼星",185,"輕巡",null],["庫拉索",185,"輕巡",null,"库拉索"],["庫拉索·改",185,"輕巡",null,"库拉索"],["杓鷸",193,"輕巡",null,"杓鹬"],["杓鷸·改",193,"輕巡",null,"杓鹬"],["金伯利",204,"驅逐",null],["馬拉尼",209,"驅逐",null,"马拉尼"],["追趕者",188,"輕航",[3,3,0],"追赶者","戰鬥機×3／魚雷機×3／防空炮×1"],["獨立",185,"輕航",[3,3,0],"独立","戰鬥機×3／魚雷機×3／防空炮×1"],["獨立·改",205,"輕航",[3,3,0],"独立","戰鬥機×3／魚雷機×3／防空炮×1"],["香格里拉",132,"航母",[3,3,2],"","戰鬥機×3／轟炸機×3／魚雷機×2"],["Z2",209,"驅逐",null],["邦克山",132,"航母",[3,3,2],"","戰鬥機×3／轟炸機×3／魚雷機×2"],["伊13",110,"潛母",null],["鈴谷",182,"重巡",null,"铃谷"],["小比叡",162,"戰巡",null],["小赤城",126,"航母",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["小齊柏林",112,"航母",[3,3,2],"小齐柏林","戰鬥機×3／轟炸機×3／輕巡炮、轟炸機×2"],["U-556",85,"潛艇",null],["U-73",85,"潛艇",null],["Z36",212,"驅逐",null],["回聲",196,"驅逐",null,"回声"],["小海倫娜",188,"輕巡",null,"小海伦娜"],["小克利夫蘭",183,"輕巡",null,"小克利夫兰"],["小聖地牙哥",185,"輕巡",null,"小圣地亚哥"],["確捷",193,"輕巡",null,"确捷"],["惡毒",209,"驅逐",null,"恶毒"],["倔強",199,"驅逐",null,"倔强"],["伊25",71,"潛艇",null],["伊56",63,"潛艇",null],["伊168",117,"潛艇",null],["U-101",112,"潛艇",null],["U-522",85,"潛艇",null],["阿拉巴馬",156,"戰列",null,"阿拉巴马"],["棘鰭",94,"潛艇",null,"棘鳍"],["巴丹",202,"輕航",[3,3,0],"","戰鬥機×3／魚雷機×3／防空炮×1"],["聖胡安",181,"輕巡",null,"圣胡安"],["伯明罕",188,"輕巡",null,"伯明翰"],["艾爾溫",202,"驅逐",null,"艾尔温"],["貝奇",199,"驅逐",null,"贝奇"],["黑太子",182,"輕巡",null],["斯坦利",207,"驅逐",null],["利托里奧",156,"戰列",null,"利托里奥"],["加富爾伯爵",140,"戰列",null,"加富尔伯爵"],["朱利奧·凱撒",151,"戰列",null,"朱利奥·凯撒"],["扎拉",185,"重巡",null],["特倫托",162,"重巡",null,"特伦托"],["龍騎兵",204,"驅逐",null,"龙骑兵"],["U-110",83,"潛艇",null],["斯莫利",205,"驅逐",null],["加斯科涅(μ兵裝)",170,"戰列",null,"加斯科涅(μ兵装)"],["赤城(μ兵裝)",132,"航母",[3,2,3],"赤城(μ兵装)","戰鬥機×3／轟炸機×2／魚雷機×3"],["克利夫蘭(μ兵裝)",191,"輕巡",null,"克利夫兰(μ兵装)"],["謝菲爾德(μ兵裝)",185,"輕巡",null,"谢菲尔德(μ兵装)"],["希佩爾海軍上將(μ兵裝)",178,"重巡",null,"希佩尔海军上将(μ兵装)"],["格拉斯哥",174,"輕巡",null],["霞",204,"驅逐",null],["霞·改",219,"驅逐",null],["駿河",141,"戰列",null,"骏河"],["龍鳳",191,"輕航",[3,3,0],"龙凤","戰鬥機×3／魚雷機×3／防空炮×1"],["哈爾西·鮑威爾",205,"驅逐",null,"哈尔西·鲍威尔"],["比洛克西",190,"輕巡",null],["浦波",210,"驅逐",null],["威嚴",202,"驅逐",null,"威严"],["明斯克",204,"驅逐",null],["塔什干",207,"驅逐",null],["水星紀念",141,"輕巡",null,"水星纪念"],["水星紀念·改",141,"輕巡",null,"水星纪念"],["基洛夫",190,"輕巡",null],["恰巴耶夫",197,"輕巡",null],["甘古特",151,"戰列",null],["蘇維埃聯盟",166,"戰列",null,"苏维埃同盟 蘇維埃同盟"],["蘇維埃貝拉羅斯",158,"戰列",null,"苏维埃贝拉罗斯"],["蘇維埃羅西亞",141,"戰列",null,"苏维埃罗西亚"],["無畏",132,"航母",[3,3,2],"无畏","戰鬥機×3／轟炸機×3／魚雷機×2"],["布萊默頓",186,"重巡",null,"布莱默顿"],["庫珀",223,"驅逐",null,"库珀"],["里諾",193,"輕巡",null,"里诺"],["藍鰓魚",88,"潛艇",null,"蓝鳃鱼"],["卡薩布蘭卡",196,"輕航",[3,3,0],"卡萨布兰卡","戰鬥機×3／魚雷機×3／防空炮×1"],["馬布爾黑德",188,"輕巡",null,"马布尔黑德"],["花月",213,"驅逐",null],["長波",218,"驅逐",null,"长波"],["小聲望",155,"戰巡",null,"小声望"],["塔爾圖",207,"驅逐",null,"塔尔图"],["黎塞留",169,"戰列",null],["聖女貞德",185,"輕巡",null,"圣女贞德"],["阿爾及利亞",197,"重巡",null,"阿尔及利亚"],["拉·加利索尼埃",178,"輕巡",null],["沃克蘭",209,"驅逐",null,"沃克兰"],["貝亞恩",112,"航母",[3,3,2],"贝亚恩","戰鬥機×3／魚雷機×3／輕巡炮、轟炸機×2"],["小光輝",112,"航母",[3,3,2],"小光辉","戰鬥機×3／戰鬥機×3／魚雷機×2"],["愛斯基摩人",215,"驅逐",null,"爱斯基摩人"],["豪",161,"戰列",null],["英仙座",171,"輕航",[3,3,0],"","戰鬥機×3／魚雷機×3／防空炮×1"],["赫敏",196,"輕巡",null],["英勇",152,"戰列",null],["伊卡洛斯",210,"驅逐",null],["Z26",193,"驅逐",null],["U-96",110,"潛艇",null],["涼月",221,"驅逐",null,"凉月"],["熊野",188,"重巡",null],["千歲",188,"輕航",[3,3,0],"千岁","戰鬥機×3／魚雷機×3／防空炮×1"],["千代田",182,"輕航",[3,3,0],"","戰鬥機×3／魚雷機×3／防空炮×1"],["樫野",207,"運輸",null],["普林斯頓",183,"輕航",[3,3,0],"普林斯顿","戰鬥機×3／魚雷機×3／防空炮×1"],["大鳳(μ兵裝)",121,"航母",[2,3,3],"大凤(μ兵装)","戰鬥機×2／轟炸機×3／魚雷機×3"],["塔什干(μ兵裝)",215,"驅逐",null,"塔什干(μ兵装)"],["黛朵(μ兵裝)",196,"輕巡",null,"黛朵(μ兵装)"],["大青花魚(μ兵裝)",93,"潛艇",null,"大青花鱼(μ兵装)"],["巴爾的摩(μ兵裝)",180,"重巡",null,"巴尔的摩(μ兵装)"],["羅恩(μ兵裝)",174,"重巡",null,"罗恩(μ兵装)"],["光輝(μ兵裝)",119,"航母",[3,3,2],"光辉(μ兵装)","戰鬥機×3／戰鬥機×3／魚雷機×2"],["惡毒(μ兵裝)",209,"驅逐",null,"恶毒(μ兵装)"],["彼得·史特拉塞",141,"航母",[2,3,3],"","戰鬥機×2／轟炸機×3／魚雷機×3"],["海因里希親王",185,"重巡",null,"海因里希亲王"],["U-37",112,"潛艇",null],["威悉",182,"輕航",[3,3,0],"","戰鬥機×3／轟炸機×3／防空炮×1"],["紐倫堡",194,"輕巡",null,"纽伦堡"],["Z24",202,"驅逐",null],["Z28",210,"驅逐",null],["波拉",185,"重巡",null],["文琴佐·焦貝蒂",212,"驅逐",null,"文琴佐·焦贝蒂"],["神速",202,"驅逐",null],["U-410",85,"潛艇",null],["應瑞",141,"輕巡",null,"应瑞"],["應瑞·改",146,"輕巡",null,"应瑞"],["肇和",141,"輕巡",null],["肇和·改",146,"輕巡",null],["佩內洛珀",196,"輕巡",null,"佩内洛珀"],["塔林",185,"重巡",null],["雷鳴",202,"驅逐",null,"雷鸣"],["摩爾曼斯克",193,"輕巡",null,"摩尔曼斯克"],["洪亮",202,"驅逐",null],["維托里奧·維內托",161,"戰列",null,"维托里奥·维内托"],["阿布魯齊公爵",183,"輕巡",null,"阿布鲁齐公爵"],["天鷹",129,"航母",[2,2,4],"天鹰","戰鬥機×2／戰鬥機、轟炸機×2／魚雷機×4"],["托里拆利",85,"潛艇",null],["西北風",212,"驅逐",null,"西北风"],["西南風",212,"驅逐",null,"西南风"],["尼科洛索·達雷科",202,"驅逐",null,"尼科洛索·达雷科"],["追風",205,"驅逐",null,"追风"],["艾倫·薩姆納",232,"驅逐",null,"艾伦·萨姆纳"],["史蒂芬·波特",207,"驅逐",null],["小天城",144,"戰巡",null],["提康德羅加",132,"航母",[3,3,2],"提康德罗加","戰鬥機×3／轟炸機×3／魚雷機×2"],["舊金山",182,"重巡",null,"旧金山"],["射水魚",96,"潛艇",null,"射水鱼"],["博伊西",191,"輕巡",null],["莫里森",212,"驅逐",null],["小企業",118,"航母",[3,3,2],"小企业","戰鬥機×3／轟炸機×3／魚雷機×2"],["風雲",226,"驅逐",null,"风云"],["英格拉罕",232,"驅逐",null],["鸚鵡螺",93,"潛艇",null,"鹦鹉螺"],["葛城",121,"航母",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["紐奧良",185,"重巡",null,"新奥尔良"],["可怖",202,"驅逐",null],["馬耶·布雷澤",209,"驅逐",null,"马耶·布雷泽"],["福煦",182,"重巡",null],["馬格德堡",207,"輕巡",null,"马格德堡"],["易北",188,"輕航",[3,3,0],"","戰鬥機×3／轟炸機×3／防空炮×1"],["阿達爾伯特親王",185,"重巡",null,"阿达尔伯特亲王"],["U-1206",86,"潛艇",null],["烏爾里希·馮·胡滕",180,"戰列",null,"乌尔里希·冯·胡滕"],["卡律布狄斯",196,"輕巡",null],["海天",152,"輕巡",null],["海圻",152,"輕巡",null],["布里斯托",232,"驅逐",null,"布里斯托尔"],["鎮海",188,"輕航",[1,1,0],"镇海","水上機、戰鬥機×1／水上機、驅逐炮、戰鬥機、轟炸機、魚雷機×1／防空炮×1"],["鎮海·改",208,"輕航",[1,1,0],"镇海","水上機、戰鬥機×1／水上機、驅逐炮、戰鬥機、轟炸機、魚雷機×1／防空炮×1"],["基輔",210,"驅逐",null,"基辅"],["阿爾漢格爾斯克",152,"戰列",null,"阿尔汉格尔斯克"],["靈敏",202,"驅逐",null,"灵敏"],["伏爾加",125,"航母",[3,2,3],"伏尔加","戰鬥機×3／轟炸機×2／魚雷機×3"],["喀琅施塔得",172,"超巡",null],["帝國",123,"航母",[2,3,3],"帝国","戰鬥機、轟炸機×2／轟炸機×3／魚雷機×3"],["龐培·馬格諾",210,"驅逐",null,"庞培·马格诺"],["的里雅斯特",167,"重巡",null],["塞德利茨",151,"戰巡",null],["呂佐夫",166,"戰巡",null,"吕佐夫"],["圖林根",141,"戰列",null,"图林根"],["約克DE",177,"重巡",null,"约克DE"],["埃姆登",204,"輕巡",null],["埃爾賓",202,"輕巡",null,"埃尔宾"],["小歐根",178,"重巡",null,"小欧根"],["賈維斯",232,"驅逐",null,"贾维斯"],["司戰女神",182,"輕巡",null,"司战女神"],["小柴郡",144,"重巡",null],["不撓",121,"航母",[3,3,2],"不挠","戰鬥機×3／戰鬥機×3／魚雷機×2"],["復仇",152,"戰列",null,"复仇"],["霞飛",129,"航母",[3,3,2],"霞飞","戰鬥機×3／魚雷機×3／轟炸機×2"],["不屈",210,"驅逐",null],["進取",188,"輕巡",null,"进取"],["萊昂納多·達·文西",101,"潛艇",null,"莱昂纳多·达·芬奇"],["朱塞佩·加里波第",183,"輕巡",null],["博爾扎諾",172,"重巡",null,"博尔扎诺"],["羅馬",158,"戰列",null,"罗马"],["阿爾弗雷多·奧里亞尼",215,"驅逐",null,"阿尔弗雷多·奥里亚尼"],["埃曼努埃爾·佩薩格諾",207,"驅逐",null,"埃曼努埃尔·佩萨格诺"],["Z16",215,"驅逐",null],["布倫希爾德",166,"戰巡",null,"布伦希尔德"],["若月",221,"驅逐",null],["小斯佩",177,"重巡",null],["雅努斯",237,"驅逐",null],["阿爾比恩",166,"輕航",[2,2,4],"阿尔比恩","戰鬥機×2／戰鬥機×2／魚雷機、轟炸機×4"],["皇家財富號",183,"風帆S",null,"皇家财富号"],["大黃蜂II",132,"航母",[3,3,2],"大黄蜂II","戰鬥機×3／轟炸機×3／魚雷機×2"],["蘭利II",194,"輕航",[3,3,0],"兰利II","戰鬥機×3／魚雷機×3／防空炮×1"],["約克城II",137,"航母",[2,4,3],"约克城II","戰鬥機×2／轟炸機×4／戰鬥機、轟炸機、魚雷機×3"],["北安普敦II",190,"重巡",null],["哈曼II",226,"驅逐",null],["古比雪夫",199,"輕巡",null],["忒修斯",167,"輕航",[2,3,3],"","戰鬥機×2／轟炸機×3／魚雷機×3"],["華甲",177,"輕航",[3,3,0],"华甲","水上機、戰鬥機×3／水上機、戰鬥機、轟炸機、魚雷機×3／防空炮×1"],["華甲·改",197,"輕航",[3,3,0],"华甲","水上機、戰鬥機×3／水上機、戰鬥機、轟炸機、魚雷機×3／防空炮×1"],["定安",152,"運輸",null],["怨仇",128,"航母",[3,3,3],"","戰鬥機×3／戰鬥機、轟炸機、魚雷機×3／魚雷機×3"],["皇家橡樹",158,"戰列",null,"皇家橡树"],["百眼巨人",178,"輕航",[3,3,0],"","戰鬥機×3／魚雷機×3／防空炮×1"],["斯庫拉",196,"輕巡",null,"斯库拉"],["英雄",199,"驅逐",null],["庫爾斯克",190,"重巡",null,"库尔斯克"],["塞瓦斯托波爾",151,"戰列",null,"塞瓦斯托波尔"],["伏羅希洛夫",190,"輕巡",null,"伏罗希洛夫"],["小可畏",115,"航母",[2,3,3],"","戰鬥機、轟炸機×2／魚雷機×3／魚雷機×3"],["奧托·馮·阿爾文斯萊本",220,"驅逐",null,"奥托·冯·阿尔文斯莱本"],["亞德",188,"輕航",[3,3,0],"亚德","戰鬥機×3／轟炸機×3／防空炮×1"],["雷根斯堡",207,"輕巡",null],["俾斯麥Zwei",170,"戰列",null,"俾斯麦Zwei"],["小大鳳",118,"航母",[2,3,3],"小大凤","戰鬥機×2／轟炸機×3／魚雷機×3"],["安德烈亞·多利亞",152,"戰列",null,"安德烈亚·多利亚"],["阿蒂利奧·雷戈洛",210,"驅逐",null,"阿蒂利奥·雷戈洛"],["戈里齊亞",177,"重巡",null,"戈里齐亚"],["馬賽曲",196,"輕巡",null,"马赛曲"],["伴爾維",129,"航母",[3,3,2],"伴尔维","戰鬥機×3／魚雷機×3／轟炸機×2"],["絮弗倫",183,"重巡",null,"絮弗伦"],["凱爾聖",210,"驅逐",null,"凯尔圣"],["里昂",158,"戰列",null],["吉尚",194,"輕巡",null],["克萊蒙梭",171,"戰列",null,"克莱蒙梭"],["雲仙",193,"重巡",null,"云仙"],["尾張",147,"戰列",null,"尾张"],["初月",221,"驅逐",null],["朝凪",218,"驅逐",null],["休斯敦II",196,"輕巡",null],["金鹿號",171,"風帆V",null,"金鹿号"],["瑪麗·西萊斯特號",158,"風帆S",null,"玛丽·西莱斯特号"],["加里冒險號",177,"風帆V",null,"加里冒险号"],["聖馬丁號",170,"風帆M",null,"圣马丁号"],["維達號",191,"風帆S",null,"维达号"],["拉菲II",248,"驅逐",null],["關島",172,"超巡",null,"关岛"],["星座",172,"戰巡",null],["聖哈辛托",202,"輕航",[3,3,0],"圣哈辛托","戰鬥機×3／魚雷機×3／防空炮×1"],["路易斯維爾",177,"重巡",null,"路易斯维尔"],["松鯛",96,"潛艇",null,"松鲷"],["寰昌",161,"戰巡",null],["濟安",147,"輕巡",null,"济安"],["龍武",212,"驅逐",null,"龙武"],["虎賁",212,"驅逐",null,"虎贲"],["飛雲",202,"驅逐",null,"飞云"],["火力",209,"驅逐",null],["兇猛",202,"驅逐",null,"凶猛"],["波爾塔瓦",151,"戰列",null,"波尔塔瓦"],["努比亞人",240,"驅逐",null,"努比亚人"],["利物浦",181,"輕巡",null],["德文郡",170,"重巡",null],["可畏(μ兵裝)",119,"航母",[2,3,3],"可畏(μ兵装)","戰鬥機、轟炸機×2／魚雷機×3／魚雷機×3"],["歐根親王(μ兵裝)",188,"重巡",null,"欧根亲王(μ兵装)"],["能代(μ兵裝)",182,"輕巡",null,"能代(μ兵装)"],["金剛(μ兵裝)",162,"戰巡",null,"金刚(μ兵装)"],["魯莽(μ兵裝)",199,"驅逐",null,"鲁莽(μ兵装)"],["博伊西(μ兵裝)",188,"輕巡",null,"博伊西(μ兵装)"],["小信濃",118,"航母",[2,3,4],"小信浓","戰鬥機、轟炸機、魚雷機×2／轟炸機×3／魚雷機×4"],["腓特烈·卡爾",185,"重巡",null,"腓特烈·卡尔"],["阿爾薩斯",177,"戰列",null,"阿尔萨斯"],["莫加多爾",229,"驅逐",null,"莫加多尔"],["布倫努斯",199,"重巡",null,"布伦努斯"],["花劍",204,"驅逐",null,"花剑"],["重劍",204,"驅逐",null,"重剑"],["小腓特烈",147,"戰列",null],["亞爾薇特",169,"戰巡",null,"亚尔薇特"],["Z47",221,"驅逐",null],["U-31",88,"潛艇",null],["Z43",212,"驅逐",null],["斯特拉斯堡",172,"戰巡",null],["果敢",210,"驅逐",null],["迪普萊克斯",185,"重巡",null,"迪普莱克斯"],["匹茲堡",186,"重巡",null,"匹兹堡"],["法戈",199,"輕巡",null],["鯡魚",93,"潛艇",null,"鲱鱼"],["貝爾",212,"驅逐",null,"贝尔"],["天城CV",136,"航母",[3,2,3],"","戰鬥機、轟炸機×3／魚雷機、轟炸機×2／魚雷機×3"],["渡良瀨",186,"輕巡",null,"渡良濑"],["綾瀨",194,"輕巡",null,"绫濑"],["涼波",218,"驅逐",null,"凉波"],["岡依沙瓦號",183,"風帆M",null,"冈依沙瓦号"],["幻想號",183,"風帆V",null,"幻想号"],["和睦號",161,"風帆S",null,"和睦号"],["樸茨茅斯冒險號",161,"風帆V",null,"朴茨茅斯冒险号"],["海豚號",194,"風帆S",null,"海豚号"],["弗里茨·魯梅",145,"航母",[4,4,0],"弗里茨·鲁梅","戰鬥機×4／戰鬥機、魚雷機、轟炸機×4／輕巡炮、防空炮×1"],["Z52",232,"驅逐",null],["杜伊斯堡",207,"輕巡",null],["Z9",215,"驅逐",null],["Z11",215,"驅逐",null],["建武",158,"重巡",null],["海容",158,"輕巡",null],["長風",202,"驅逐",null,"长风"],["伏波",204,"驅逐",null],["拉斐爾",181,"戰列",null,"拉斐尔"],["巴拉卡少校",101,"潛艇",null],["焦蘇埃·卡爾杜齊",215,"驅逐",null,"焦苏埃·卡尔杜齐"],["巴托洛梅奧·科萊奧尼",182,"輕巡",null,"巴托洛梅奥·科莱奥尼"],["富蘭克林",132,"航母",[3,3,2],"富兰克林","戰鬥機×3／轟炸機×3／魚雷機×2"],["聖塔菲",196,"輕巡",null,"圣塔菲"],["米勒",215,"驅逐",null],["喀山",147,"戰列",null],["七省",215,"輕巡",null],["埃佛森",212,"驅逐",null],["奧列格",147,"輕巡",null,"奥列格"],["特拉法爾加",250,"驅逐",null,"特拉法尔加"],["克利奧佩特拉",196,"輕巡",null,"克利奥佩特拉"],["勇氣",212,"驅逐",null,"勇气"],["特立尼達",194,"輕巡",null,"特立尼达"],["小安克拉治",158,"重巡",null,"小安克雷奇 小安克雷奇"],["曾克海軍上將",170,"戰巡",null,"曾克海军上将"],["U-552",112,"潛艇",null],["Z13",212,"驅逐",null],["小埃吉爾",141,"超巡",null,"小埃吉尔"],["馬塞納",170,"戰巡",null,"马塞纳"],["貝勞森林",202,"輕航",[4,4,0],"贝劳森林","戰鬥機×4／魚雷機×4／防空炮×1"],["迪凱納",193,"重巡",null,"迪凯纳"],["大膽",215,"驅逐",null,"大胆"],["迪蓋·特魯因",194,"輕巡",null,"迪盖·特鲁因"],["白鳳",128,"航母",[2,3,5],"白凤","戰鬥機、轟炸機、魚雷機×2／轟炸機×3／魚雷機×5"],["妙風",218,"驅逐",null,"妙风"],["伊404",115,"潛母",null],["近江",158,"戰列",null],["淺間",190,"重巡",null,"浅间"],["水無瀨",194,"輕巡",null,"水无濑"],["安妮女王復仇號",196,"風帆M",null,"安妮女王复仇号"],["萊姆號",183,"風帆V",null,"莱姆号"],["珍珠號",184,"風帆M",null,"珍珠号"],["皇家詹姆斯號",199,"風帆V",null,"皇家詹姆斯号"],["冒險號",185,"風帆S",null,"冒险号"],["列克星敦II",136,"航母",[3,3,3],"","戰鬥機×3／轟炸機×3／戰鬥機、轟炸機、魚雷機×3"],["科本斯",220,"輕航",[4,4,0],"","戰鬥機×4／魚雷機×4／防空炮×1"],["克拉倫斯·K·布朗森",223,"驅逐",null,"克拉伦斯·K·布朗森"],["帕薩迪納",193,"輕巡",null,"帕萨迪纳"],["弗朗西斯科·卡拉喬洛",161,"戰列",null,"弗朗西斯科·卡拉乔洛"],["阿爾貝托·迪·朱塞諾",182,"輕巡",null,"阿尔贝托·迪·朱塞诺"],["烏戈里諾·維瓦爾迪",223,"驅逐",null,"乌戈里诺·维瓦尔迪"],["藤波",228,"驅逐",null],["彰武",186,"重巡",null],["海籌",158,"輕巡",null,"海筹"],["莫斯科",210,"重巡",null],["頑皮",207,"驅逐",null,"顽皮"],["紅色山脈",141,"輕巡",null,"红色山脉"],["博加特里",188,"輕巡",null],["雲龍",121,"航母",[3,2,3],"云龙","戰鬥機×3／轟炸機×2／魚雷機×3"],["木津",194,"輕巡",null],["名寄",194,"輕巡",null],["小武藏",147,"戰列",null],["葛茲·馮·伯利欣根",180,"戰列",null,"葛兹·冯·伯利欣根"],["U-2501",118,"潛艇",null],["莫里茨親王",185,"重巡",null,"莫里茨亲王"],["Z14",212,"驅逐",null],["Z15",215,"驅逐",null],["小雲仙",177,"重巡",null,"小云仙"],["瑟堡",170,"超巡",null],["阿羅芒什",180,"輕航",[2,3,3],"阿罗芒什","戰鬥機×2／轟炸機×3／魚雷機×3"],["無懼",199,"驅逐",null,"无惧"],["華麗",196,"輕巡",null,"华丽"],["薩里",158,"重巡",null,"萨里"],["格里芬",212,"驅逐",null],["柯萊特",232,"驅逐",null,"柯莱特"],["哈里森",223,"驅逐",null],["維克斯堡",196,"輕巡",null,"维克斯堡"],["本寧頓",132,"航母",[3,3,2],"本宁顿","戰鬥機×3／轟炸機×3／魚雷機×2"],["約翰·羅傑斯",223,"驅逐",null,"约翰·罗杰斯"],["虎",215,"輕巡",null],["安土",178,"戰巡",null],["伊14",110,"潛母",null],["匆忙",212,"驅逐",null],["長蛇號",204,"風帆V",null,"长蛇号"],["雷伊爾·貝號",182,"風帆M",null,"雷伊尔·贝号"],["鐵角號",190,"風帆S",null,"铁角号"],["水星號",196,"風帆V",null,"水星号"],["塞利米耶號",202,"風帆M",null,"塞利米耶号"],["莫洛托夫",190,"輕巡",null],["錫諾普",150,"戰列",null,"锡诺普"],["瑪麗亞皇后",155,"戰列",null,"玛丽亚皇后"],["諾曼第",181,"戰列",null,"诺曼底"],["空想",229,"驅逐",null],["喬治·萊格",196,"輕巡",null,"乔治·莱格"],["卡薩爾",212,"驅逐",null,"卡萨尔"],["騎士保羅",212,"驅逐",null,"骑士保罗"],["涅普頓",174,"輕巡",null,"涅普顿"],["諾瓦露",167,"重巡",null,"诺瓦露"],["布蘭",209,"驅逐",null,"布兰"],["貝露",112,"航母",[3,2,2],"贝露","戰鬥機×3／轟炸機×2／轟炸機×2"],["紺紫之心",181,"輕巡",null,"绀紫之心"],["聖黑之心",171,"重巡",null,"圣黑之心"],["群白之心",218,"驅逐",null],["翡綠之心",116,"航母",[2,3,3],"翡绿之心","戰鬥機×2／轟炸機×3／轟炸機×3"],["22",181,"驅逐",null],["33",171,"驅逐",null],["久遠",162,"重巡",null,"久远"],["貓音",202,"驅逐",null,"猫音"],["露露緹耶",171,"輕巡",null,"露露缇耶"],["烏璐露",157,"輕航",[3,3,0],"乌璐露","戰鬥機×3／轟炸機×3／防空炮×1"],["薩拉娜",157,"輕航",[3,3,0],"萨拉娜","戰鬥機×3／魚雷機×3／防空炮×1"],["芙米露露",95,"航母",[2,3,3],"","戰鬥機×2／魚雷機×3／魚雷機×3"],["絆愛",203,"驅逐",null,"绊爱"],["絆愛·Elegant",177,"重巡",null,"绊爱·Elegant"],["絆愛·Anniversary",121,"航母",[2,3,3],"绊爱·Anniversary","戰鬥機×2／轟炸機×3／魚雷機×3"],["絆愛·SuperGamer",144,"戰列",null,"绊爱·SuperGamer"],["瑪莉蘿絲",225,"驅逐",null,"玛莉萝丝"],["穗香",146,"戰列",null],["霞DOA",177,"重巡",null],["海咲",197,"輕巡",null],["凪咲",151,"戰列",null],["女天狗",118,"航母",[2,3,3],"","戰鬥機×2／轟炸機×3／魚雷機×3"],["莫妮卡",184,"輕巡",null],["露娜",177,"輕航",[2,4,0],"","戰鬥機×2／魚雷機×4／防空炮、反潛機×1"],["環",174,"戰巡",null,"环"],["天海春香",195,"輕巡",null],["如月千早",146,"航母",[2,3,3],"","戰鬥機×2／轟炸機×3／魚雷機×3"],["水瀨伊織",151,"戰列",null,"水濑伊织"],["三浦梓",177,"重巡",null],["秋月律子",218,"運輸",null],["雙海亞美",118,"潛艇",null,"双海亚美"],["雙海真美",118,"潛艇",null,"双海真美"],["寶多六花",195,"輕巡",null,"宝多六花"],["新條茜",157,"戰列",null,"新条茜"],["蓮SSSS",181,"輕巡",null,"莲SSSS"],["奈美子",181,"重巡",null],["南夢芽",189,"重巡",null,"南梦芽"],["飛鳥川千瀨",146,"航母",[2,3,3],"飞鸟川千濑","戰鬥機×2／轟炸機×3／魚雷機×3"],["貉SSSS",138,"戰列",null],["第二代",132,"航戰",null],["公主",219,"運輸",null],["萊莎琳·斯托特",202,"輕巡",null,"莱莎琳·斯托特"],["科洛蒂婭·巴蘭茨",195,"輕航",[3,2,2],"科洛蒂娅·巴兰茨","戰鬥機×3／魚雷機×2／魚雷機×2"],["帕特莉夏·阿貝爾海姆",157,"戰列",null,"帕特莉夏·阿贝尔海姆"],["莉拉·德西亞斯",181,"重巡",null,"莉拉·德西亚斯"],["賽莉·古勞斯",140,"航母",[2,3,3],"赛莉·古劳斯","戰鬥機×2／轟炸機×3／魚雷機×3"],["卡菈·伊迪亞斯",165,"超巡",null,"卡菈·伊迪亚斯"],["飛鳥",195,"輕巡",null,"飞鸟"],["斑鳩",177,"重巡",null,"斑鸠"],["焰",96,"潛艇",null],["雪泉",118,"航母",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["雪不歸",169,"戰列",null,"雪不归"],["紫",188,"輕航",[3,3,0],"","戰鬥機×3／魚雷機×3／防空炮×1"],["夕燒",170,"重巡",null,"夕烧"],["菈菈·撒塔琳·戴比路克",189,"重巡",null],["娜娜·阿絲達·戴比路克",227,"驅逐",null,"娜娜·阿丝达·戴比路克"],["夢夢·貝莉雅·戴比路克",195,"輕巡",null,"梦梦·贝莉雅·戴比路克"],["金色暗影",157,"戰列",null],["西連寺春菜",155,"戰巡",null,"西连寺春菜"],["古手川唯",118,"航母",[2,3,3],"","戰鬥機×2／轟炸機×3／魚雷機×3"],["BLACK★ROCK SHOOTER",175,"戰巡",null],["DEAD MASTER",140,"航母",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["優米雅·利斯菲爾德",185,"輕航",[3,3,0],"优米雅·利斯菲尔德","戰鬥機×3／魚雷機×3／防空炮、設備×1"],["艾菈·馮·杜勒",196,"輕巡",null,"艾菈·冯·杜勒"],["妮娜·弗里德",158,"戰列",null],["蕾妮雅",244,"驅逐",null],["赫斯緹雅",171,"維修",null,"赫斯缇雅"],["琉·璃昂",207,"輕巡",null],["夜刀神十香",202,"重巡",null],["鳶一折紙",147,"航母",[3,2,3],"鸢一折纸","戰鬥機×3／轟炸機×2／魚雷機×3"],["五河琴里",148,"戰列",null],["四糸乃",196,"輕航",[3,2,3],"","戰鬥機×3／轟炸機×2／魚雷機×3"],["時崎狂三",202,"輕巡",null,"时崎狂三"],["八舞耶倶矢·八舞夕弦",220,"輕巡",null],["A2",204,"重巡",null],["2B",186,"輕巡",null],["莉莉艾露 天使空降隊／理理沙",178,"輕航",[3,3,0],"莉莉艾露 天使空降队／理理沙","戰鬥機×3／魚雷機×3／防空炮×1"],["美莉艾拉 天使空降隊／美花莉",209,"輕巡",null,"美莉艾拉 天使空降队／美花莉"],["伊莉絲",130,"航母",[3,3,2],"伊莉丝","戰鬥機×3／轟炸機×3／魚雷機×2"],["雫",140,"戰列",null],["香迪",183,"重巡",null],["筑紫",220,"驅逐",null],["派蒂",104,"潛艇",null],["千乃",196,"輕巡",null],["飛龍·META",140,"航母",[3,2,3],"飞龙·META","戰鬥機×3／轟炸機×2／魚雷機×3"],["皇家方舟·META",116,"航母",[3,3,2],"","魚雷機×3／魚雷機×3／轟炸機×2"],["海倫娜·META",198,"輕巡",null,"海伦娜·META"],["蒼龍·META",136,"航母",[3,3,2],"苍龙·META","戰鬥機×3／轟炸機×3／魚雷機×2"],["扶桑·META",143,"戰列",null],["飛鷹·META",195,"輕航",[2,3,2],"飞鹰·META","戰鬥機×2／轟炸機×3／魚雷機×2"],["格奈森瑙·META",166,"戰巡",null],["隼鷹·META",195,"輕航",[2,2,3],"隼鹰·META","戰鬥機×2／轟炸機×2／魚雷機×3"],["沙恩霍斯特·META",166,"戰巡",null],["山城·META",148,"戰列",null],["孟菲斯·META",193,"輕巡",null],["反擊·META",144,"戰巡",null,"反击·META"],["特倫托·META",167,"重巡",null,"特伦托·META"],["聲望·META",158,"戰巡",null,"声望·META"],["獵人·META",212,"驅逐",null,"猎人·META"],["命運女神·META",212,"驅逐",null,"命运女神·META"],["亞利桑那·META",151,"戰列",null,"亚利桑那·META"],["謝菲爾德·META",193,"輕巡",null,"谢菲尔德·META"],["伊莉莎白女王·META",153,"戰列",null,"伊丽莎白女王·META"],["拉·加利索尼埃·META",178,"輕巡",null],["U-556·META",116,"潛艇",null],["女灶神·META",171,"維修",null],["阿爾及利亞·META",202,"重巡",null,"阿尔及利亚·META"],["旗風·META",212,"驅逐",null,"旗风·META"],["神通·META",207,"輕巡",null],["普林斯頓·META",183,"輕航",[3,3,0],"普林斯顿·META","戰鬥機×3／魚雷機×3／防空炮×1"],["黑暗界·META",150,"重炮",null],["基洛夫·META",190,"輕巡",null],["金伯利·META",210,"驅逐",null],["水星紀念·META",146,"輕巡",null,"水星纪念·META"],["羅德尼·META",156,"戰列",null,"罗德尼·META"],["吸血鬼·META",207,"驅逐",null],["貝亞恩·META",116,"航母",[3,3,2],"贝亚恩·META","戰鬥機×3／魚雷機×3／輕巡炮、轟炸機×2"],["福煦·META",182,"重巡",null],["威奇塔·META",190,"重巡",null],["霞·META",218,"驅逐",null],["長門·META",148,"戰列",null,"长门·META"],["比叡·META",169,"戰巡",null],["鳳翔·META",178,"輕航",[0,3,3],"凤翔·META","輕巡炮×2／戰鬥機×3／魚雷機×3"],["朱利奧·凱撒·META",164,"戰列",null,"朱利奥·凯撒·META"],["大鳳·META",124,"航母",[2,3,3],"大凤·META","戰鬥機×2／轟炸機×3／魚雷機×3"],["希佩爾海軍上將·META",185,"重巡",null,"希佩尔海军上将·META"],["博爾扎諾·META",178,"重巡",null,"博尔扎诺·META"],["安德烈亞·多利亞·META",158,"戰列",null,"安德烈亚·多利亚·META"],["大黃蜂·META",129,"航母",[3,3,2],"大黄蜂·META","戰鬥機×3／轟炸機×3／魚雷機×2"],["內華達·META",164,"戰列",null,"内华达·META"],["格倫維爾·META",212,"驅逐",null,"格伦维尔·META"],["光榮·META",131,"航母",[3,2,2],"光荣·META","戰鬥機×3／魚雷機×2／魚雷機×2"],["江風·META",220,"驅逐",null,"江风·META"],["敦刻爾克·META",165,"戰巡",null,"敦刻尔克·META"],["夕立·META",229,"驅逐",null],["杜威·META",199,"驅逐",null],["博伊西·META",191,"輕巡",null],["約克城·META",132,"航母",[3,3,2],"约克城·META","戰鬥機×3／轟炸機×3／魚雷機×2"],["克利夫蘭·META",197,"輕巡",null,"克利夫兰·META"],["龍騎兵·META",204,"驅逐",null,"龙骑兵·META"],["甘古特·META",156,"戰列",null],["雷根斯堡·META",195,"輕巡",null],["科隆·META",185,"輕巡",null],["柯尼斯堡·META",185,"輕巡",null],["易北·META",195,"輕航",[3,3,0],"","戰鬥機×3／轟炸機×3／防空炮×1"],["布里斯托·META",262,"驅逐",null,"布里斯托尔·META"],["紐倫堡·META",199,"輕巡",null,"纽伦堡·META"],["薩拉托加·META",132,"航母",[3,3,2],"萨拉托加·META","戰鬥機×3／轟炸機×3／魚雷機×2"],["勝利·META",110,"航母",[2,3,3],"胜利·META","戰鬥機×2／轟炸機×3／魚雷機×3"],["靈敏·META",212,"驅逐",null,"灵敏·META"],["凱爾聖·META",212,"驅逐",null,"凯尔圣·META"],["可怖·META",202,"驅逐",null],["克萊蒙梭·META",177,"戰列",null,"克莱蒙梭·META"],["海王星",166,"輕巡",null],["君主",170,"戰列",null],["伊吹",189,"重巡",null],["出雲",148,"戰列",null,"出云"],["羅恩",174,"重巡",null,"罗恩"],["路易九世",193,"重巡",null],["西雅圖",158,"輕巡",null,"西雅图"],["喬治亞",166,"戰列",null,"佐治亚"],["北風",226,"驅逐",null,"北风"],["吾妻",172,"超巡",null],["腓特烈大帝",159,"戰列",null],["加斯科涅",170,"戰列",null],["柴郡",158,"重巡",null],["德雷克",141,"重巡",null],["美因茨",185,"輕巡",null],["奧丁",173,"戰巡",null,"奥丁"],["香檳",183,"戰列",null,"香槟"],["安克拉治",166,"重巡",null,"安克雷奇 安克雷奇"],["白龍",128,"航母",[3,4,2],"白龙","戰鬥機、魚雷機×3／轟炸機×4／魚雷機、轟炸機×2"],["埃吉爾",170,"超巡",null,"埃吉尔"],["奧古斯特·馮·帕塞瓦爾",121,"航母",[2,3,3],"奥古斯特·冯·帕塞瓦尔","戰鬥機×2／轟炸機×3／魚雷機×3"],["馬可·波羅",158,"戰列",null,"马可·波罗"],["普利茅斯",181,"輕巡",null],["魯普雷希特親王",151,"戰巡",null,"鲁普雷希特亲王"],["哈爾濱",196,"輕巡",null,"哈尔滨"],["契卡洛夫",121,"航母",[2,2,4],"","轟炸機×2／轟炸機×2／魚雷機×4"],["布雷斯特",193,"超巡",null],["奇爾沙治",155,"航戰",null,"奇尔沙治"],["四萬十",158,"輕巡",null,"四万十"],["菲利克斯·舒爾茨",220,"驅逐",null,"菲利克斯·舒尔茨"],["興登堡",177,"重巡",null,"兴登堡"],["弗蘭德爾",169,"戰列",null,"弗兰德尔"],["哈爾福德",226,"驅逐",null,"哈尔福德"],["大山",191,"戰列",null],["那不勒斯",185,"重巡",null],["納希莫夫海軍上將",130,"航母",[3,3,3],"纳希莫夫海军上将","戰鬥機×3／戰鬥機、魚雷機、轟炸機×3／魚雷機×3"],["貝亞德",207,"輕巡",null,"贝亚德"],["堪薩斯",147,"戰列",null,"堪萨斯"],["梅克倫堡",169,"戰列",null,"梅克伦堡"],["維托里奧·庫尼貝爾蒂",220,"驅逐",null,"维托里奥·库尼贝尔蒂"],["迪米特里·頓斯科伊",196,"輕巡",null,"迪米特里·顿斯科伊"],["金獅",181,"重巡",null,"金狮"],["鄧肯",170,"戰巡",null,"邓肯"],["高梁",170,"輕巡",null],["馬克斯·殷麥曼",133,"航母",[3,3,3],"马克斯·殷麦曼","戰鬥機×3／轟炸機、魚雷機×3／魚雷機、戰鬥機×3"],["暴風雨",220,"驅逐",null,"暴风雨"],["瓦爾帕萊索",178,"戰列",null,"瓦尔帕莱索"]];
+const DB_WEAPONS=[["305mm連裝炮T0",17.42,0,"cross","戰列炮","305mm连装炮T0"],["356mm毘式連裝炮T0",18.1,0,"cross","戰列炮","356mm毘式连装炮T0"],["356mm連裝炮T1",22.75,0,"cross","戰列炮","356mm连装炮T1"],["356mm連裝炮T2",21.66,0,"cross","戰列炮","356mm连装炮T2"],["356mm連裝炮T3",19.27,0,"cross","戰列炮","356mm连装炮T3"],["410mm連裝炮(三式彈)T0",19.29,0,"cross","戰列炮","410mm连装炮(三式弹)T0"],["410mm連裝炮T1",25.99,0,"cross","戰列炮","410mm连装炮T1"],["410mm連裝炮T2",23.18,0,"cross","戰列炮","410mm连装炮T2"],["410mm連裝炮T3",20.02,0,"cross","戰列炮","410mm连装炮T3"],["410mm連裝炮改T0",19.97,0,"cross","戰列炮","410mm连装炮改T0"],["460mm三連裝炮T0",30.59,0,"cross","戰列炮","460mm三连装炮T0"],["B-37 三聯裝406mm主炮MK-1T1",29.27,0,"cross","戰列炮","B-37 三联装406mm主炮MK-1T1"],["B-37 三聯裝406mm主炮MK-1T2",25.35,0,"cross","戰列炮","B-37 三联装406mm主炮MK-1T2"],["B-37 三聯裝406mm主炮MK-1T3",24.41,0,"cross","戰列炮","B-37 三联装406mm主炮MK-1T3"],["三聯283mmSKC34主炮T1",22.81,0,"cross","戰列炮","三联283mmSKC34主炮T1"],["三聯283mmSKC34主炮T2",19.89,0,"cross","戰列炮","三联283mmSKC34主炮T2"],["三聯283mmSKC34主炮T3",16.63,0,"cross","戰列炮","三联283mmSKC34主炮T3"],["三聯裝305mm主炮Model1907T3",27.4,0,"cross","戰列炮","三联装305mm主炮Model1907T3"],["三聯裝305mm主炮Model1909T3",23.0,0,"cross","戰列炮","三联装305mm主炮Model1909T3"],["三聯裝320mm主炮Model1934T0",24.08,0,"cross","戰列炮","三联装320mm主炮Model1934T0"],["三聯裝356mm主炮Model1913T0",23.28,0,"cross","戰列炮","三联装356mm主炮Model1913T0"],["三聯裝356mm主炮T1",31.34,0,"cross","戰列炮","三联装356mm主炮T1"],["三聯裝356mm主炮T2",29.85,0,"cross","戰列炮","三联装356mm主炮T2"],["三聯裝356mm主炮T3",27.17,0,"cross","戰列炮","三联装356mm主炮T3"],["三聯裝381mm主炮Model1934T1",29.2,0,"cross","戰列炮","三联装381mm主炮Model1934T1"],["三聯裝381mm主炮Model1934T2",25.29,0,"cross","戰列炮","三联装381mm主炮Model1934T2"],["三聯裝381mm主炮Model1934T3",24.02,0,"cross","戰列炮","三联装381mm主炮Model1934T3"],["三聯裝406mm主炮Mk2T0",28.73,0,"cross","戰列炮","三联装406mm主炮Mk2T0"],["三聯裝406mm主炮Mk6T1",31.19,0,"cross","戰列炮","三联装406mm主炮Mk6T1"],["三聯裝406mm主炮Mk6T2",27.81,0,"cross","戰列炮","三联装406mm主炮Mk6T2"],["三聯裝406mm主炮Mk6T3",24.02,0,"cross","戰列炮","三联装406mm主炮Mk6T3"],["三聯裝406mm主炮Mk7T0",24.22,0,"cross","戰列炮","三联装406mm主炮Mk7T0"],["三聯裝406mm主炮T1",29.2,0,"cross","戰列炮","三联装406mm主炮T1"],["三聯裝406mm主炮T2",25.29,0,"cross","戰列炮","三联装406mm主炮T2"],["三聯裝406mm主炮T3",24.02,0,"cross","戰列炮","三联装406mm主炮T3"],["雙聯380mmSKC主炮T1",22.42,0,"cross","戰列炮","双联380mmSKC主炮T1"],["雙聯380mmSKC主炮T2",19.36,0,"cross","戰列炮","双联380mmSKC主炮T2"],["雙聯380mmSKC主炮T3",18.38,0,"cross","戰列炮","双联380mmSKC主炮T3"],["雙聯裝356mm主炮T0",17.56,0,"cross","戰列炮","双联装356mm主炮T0"],["雙聯裝381mm主炮Model1914T3",19.99,0,"cross","戰列炮","双联装381mm主炮Model1914T3"],["雙聯裝381mm主炮T1",24.3,0,"cross","戰列炮","双联装381mm主炮T1"],["雙聯裝381mm主炮T2",21.67,0,"cross","戰列炮","双联装381mm主炮T2"],["雙聯裝381mm主炮T3",18.72,0,"cross","戰列炮","双联装381mm主炮T3"],["雙聯裝381mm主炮改T0",17.96,0,"cross","戰列炮","双联装381mm主炮改T0"],["雙聯裝406mm主炮Mk1T0",22.88,0,"cross","戰列炮","双联装406mm主炮Mk1T0"],["雙聯裝406mm主炮Mk5T1",24.74,0,"cross","戰列炮","双联装406mm主炮Mk5T1"],["雙聯裝406mm主炮Mk5T2",23.01,0,"cross","戰列炮","双联装406mm主炮Mk5T2"],["雙聯裝406mm主炮Mk5T3",21.15,0,"cross","戰列炮","双联装406mm主炮Mk5T3"],["雙聯裝406mm主炮Mk8T0",19.93,0,"cross","戰列炮","双联装406mm主炮Mk8T0"],["四聯裝330mm主炮Mle1931T1",33.45,0,"cross","戰列炮","四联装330mm主炮Mle1931T1"],["四聯裝330mm主炮Mle1931T2",30.14,0,"cross","戰列炮","四联装330mm主炮Mle1931T2"],["四聯裝330mm主炮Mle1931T3",26.34,0,"cross","戰列炮","四联装330mm主炮Mle1931T3"],["四聯裝340mm主炮Mle1912T3",29.9,0,"cross","戰列炮","四联装340mm主炮Mle1912T3"],["四聯裝356mm主炮T1",34.57,0,"cross","戰列炮","四联装356mm主炮T1"],["四聯裝356mm主炮T2",30.73,0,"cross","戰列炮","四联装356mm主炮T2"],["四聯裝356mm主炮T3",29.19,0,"cross","戰列炮","四联装356mm主炮T3"],["四聯裝380mm主炮Mle1935T1",30.73,0,"cross","戰列炮","四联装380mm主炮Mle1935T1"],["四聯裝380mm主炮Mle1935T2",26.87,0,"cross","戰列炮","四联装380mm主炮Mle1935T2"],["四聯裝380mm主炮Mle1935T3",25.8,0,"cross","戰列炮","四联装380mm主炮Mle1935T3"],["舊式半加農炮T1",29.92,0,"cross","戰列炮","旧式半加农炮T1"],["舊式半加農炮T3",24.74,0,"cross","戰列炮","旧式半加农炮T3"],["試作型410mm三連裝炮T0",24.14,0,"cross","戰列炮","试作型410mm三连装炮T0"],["試作型三聯裝305mmSKC39主炮T0",18.2,0,"cross","戰列炮","试作型三联装305mmSKC39主炮T0"],["試作型三聯裝380mmSKC主炮T0",19.0,0,"cross","戰列炮","试作型三联装380mmSKC主炮T0"],["試作型三聯裝380mm主炮Mle1935T0",23.54,0,"cross","戰列炮","试作型三联装380mm主炮Mle1935T0"],["試作型三聯裝381mm主炮T0",23.14,0,"cross","戰列炮","试作型三联装381mm主炮T0"],["試作型三聯裝406mm/45主炮Mk7T0",30.0,0,"cross","戰列炮","试作型三联装406mm/45主炮Mk7T0"],["試作型三聯裝406mm/50主炮T0",24.02,0,"cross","戰列炮","试作型三联装406mm/50主炮T0"],["試作型三聯裝406mm主炮Mk.IIT0",23.34,0,"cross","戰列炮","试作型三联装406mm主炮Mk.IIT0"],["試作型三聯裝406mm主炮Mk6改T0",30.06,0,"cross","戰列炮","试作型三联装406mm主炮Mk6改T0"],["試作型三聯裝406mm主炮MkDT0",24.21,0,"cross","戰列炮","试作型三联装406mm主炮MkDT0"],["試作型三聯裝406mm主炮Model1940T0",23.94,0,"cross","戰列炮","试作型三联装406mm主炮Model1940T0"],["試作型三聯裝406mm主炮Model1940改T0",24.28,0,"cross","戰列炮","试作型三联装406mm主炮Model1940改T0"],["試作型三聯裝419mm主炮MK.IT0",23.85,0,"cross","戰列炮","试作型三联装419mm主炮MK.IT0"],["試作型雙聯裝406mmSKC主炮T0",19.42,0,"cross","戰列炮","试作型双联装406mmSKC主炮T0"],["試作型雙聯裝406mm主炮Mk4T0",18.95,0,"cross","戰列炮","试作型双联装406mm主炮Mk4T0"],["試作型雙聯裝410mm主炮Mod.AT0",22.6,0,"cross","戰列炮","试作型双联装410mm主炮Mod.AT0"],["試作型雙聯裝457mm主炮MkAT0",20.65,0,"cross","戰列炮","试作型双联装457mm主炮MkAT0"],["試作型四聯裝305mmSKC39主炮T0",23.14,0,"cross","戰列炮","试作型四联装305mmSKC39主炮T0"],["試作型四聯裝356mm主炮MkBT0",30.66,0,"cross","戰列炮","试作型四联装356mm主炮MkBT0"],["B-50 三聯裝305mm主炮MK-15T0",9.2,0,"cross","大口徑重巡炮","B-50 三联装305mm主炮MK-15T0"],["三聯283mmSKC28主炮T1",10.94,0,"cross","大口徑重巡炮","三联283mmSKC28主炮T1"],["三聯283mmSKC28主炮T2",10.04,0,"cross","大口徑重巡炮","三联283mmSKC28主炮T2"],["三聯283mmSKC28主炮T3",8.98,0,"cross","大口徑重巡炮","三联283mmSKC28主炮T3"],["三聯裝305mm主炮Mk8T0",8.5,0,"cross","大口徑重巡炮","三联装305mm主炮Mk8T0"],["試作型三聯裝283mm/54.5主炮T0",8.0,0,"cross","大口徑重巡炮","试作型三联装283mm/54.5主炮T0"],["試作型三聯裝305mmSKC39主炮(超巡用)T0",8.98,0,"cross","大口徑重巡炮","试作型三联装305mmSKC39主炮(超巡用)T0"],["試作型三聯裝310mm主炮T0",10.71,0,"cross","大口徑重巡炮","试作型三联装310mm主炮T0"],["試作型四聯裝330mm主炮Mle1931(超巡用)T0",12.0,0,"cross","大口徑重巡炮","试作型四联装330mm主炮Mle1931(超巡用)T0"],["203mm連裝炮T1",8.78,0,"none","重巡炮","203mm连装炮T1"],["203mm連裝炮T2",7.77,0,"none","重巡炮","203mm连装炮T2"],["203mm連裝炮T3",6.17,0,"none","重巡炮","203mm连装炮T3"],["203mm連裝炮改T3",6.07,0,"none","重巡炮","203mm连装炮改T3"],["SM-40 試作型三聯裝220mm主炮T0",7.4,0,"none","重巡炮","SM-40 试作型三联装220mm主炮T0"],["三聯裝203mm主炮Mk13T0",6.33,0,"none","重巡炮","三联装203mm主炮Mk13T0"],["三聯裝203mm主炮Mk14T0",7.9,0,"none","重巡炮","三联装203mm主炮Mk14T0"],["三聯裝203mm主炮Mk15T0",7.62,0,"none","重巡炮","三联装203mm主炮Mk15T0"],["三聯裝203mm主炮T1",7.65,0,"none","重巡炮","三联装203mm主炮T1"],["三聯裝203mm主炮T2",7.29,0,"none","重巡炮","三联装203mm主炮T2"],["三聯裝203mm主炮T3",6.48,0,"none","重巡炮","三联装203mm主炮T3"],["三聯裝203mm主炮改進型T1",7.28,0,"none","重巡炮","三联装203mm主炮改进型T1"],["三聯裝203mm主炮改進型T2",6.48,0,"none","重巡炮","三联装203mm主炮改进型T2"],["三聯裝203mm主炮改進型T3",5.59,0,"none","重巡炮","三联装203mm主炮改进型T3"],["雙聯203mm主炮Model1924T1",9.88,0,"none","重巡炮","双联203mm主炮Model1924T1"],["雙聯203mm主炮Model1927T1",9.84,0,"none","重巡炮","双联203mm主炮Model1927T1"],["雙聯203mm主炮Model1927T2",8.71,0,"none","重巡炮","双联203mm主炮Model1927T2"],["雙聯203mm主炮Model1927T3",8.58,0,"none","重巡炮","双联203mm主炮Model1927T3"],["雙聯裝203mmSKC主炮T1",8.91,0,"none","重巡炮","双联装203mmSKC主炮T1"],["雙聯裝203mmSKC主炮T2",7.78,0,"none","重巡炮","双联装203mmSKC主炮T2"],["雙聯裝203mmSKC主炮T3",7.65,0,"none","重巡炮","双联装203mmSKC主炮T3"],["雙聯裝203mmSKC主炮改T0",7.65,0,"none","重巡炮","双联装203mmSKC主炮改T0"],["雙聯裝203mm主炮Mle1924T1",9.15,0,"none","重巡炮","双联装203mm主炮Mle1924T1"],["雙聯裝203mm主炮Mle1924T3",6.42,0,"none","重巡炮","双联装203mm主炮Mle1924T3"],["雙聯裝203mm主炮Mle1931T1",8.06,0,"none","重巡炮","双联装203mm主炮Mle1931T1"],["雙聯裝203mm主炮Mle1931T2",6.6,0,"none","重巡炮","双联装203mm主炮Mle1931T2"],["雙聯裝203mm主炮Mle1931T3",6.13,0,"none","重巡炮","双联装203mm主炮Mle1931T3"],["雙聯裝203mm主炮T1",9.15,0,"none","重巡炮","双联装203mm主炮T1"],["雙聯裝203mm主炮T2",8.1,0,"none","重巡炮","双联装203mm主炮T2"],["雙聯裝203mm主炮T3",6.42,0,"none","重巡炮","双联装203mm主炮T3"],["試作型203mm(3號)連裝炮T0",5.92,0,"none","重巡炮","试作型203mm(3号)连装炮T0"],["試作型203mm/55三連裝主炮T0",7.6,0,"none","重巡炮","试作型203mm/55三连装主炮T0"],["試作型三聯裝203mmSKC主炮T0",7.32,0,"none","重巡炮","试作型三联装203mmSKC主炮T0"],["試作型三聯裝203mmSKC主炮改T0",7.32,0,"none","重巡炮","试作型三联装203mmSKC主炮改T0"],["試作型三聯裝203mm主炮Mark IXT0",7.91,0,"none","重巡炮","试作型三联装203mm主炮Mark IXT0"],["試作型三聯裝203mm主炮Mark XT0",7.23,0,"none","重巡炮","试作型三联装203mm主炮Mark XT0"],["試作型三聯裝203mm艦炮T0",5.39,0,"none","重巡炮","试作型三联装203mm舰炮T0"],["試作型三聯裝234mm主炮T0",7.85,0,"none","重巡炮","试作型三联装234mm主炮T0"],["試作型三聯裝240mm主炮T0",8.2,0,"none","重巡炮","试作型三联装240mm主炮T0"],["試作型三聯裝254mm主炮Model1939T0",9.0,0,"none","重巡炮","试作型三联装254mm主炮Model1939T0"],["試作型雙聯裝234mm主炮T0",6.17,0,"none","重巡炮","试作型双联装234mm主炮T0"],["140mm單裝炮T1",5.37,0,"none","輕巡炮","140mm单装炮T1"],["140mm單裝炮T2",5.09,0,"none","輕巡炮","140mm单装炮T2"],["140mm單裝炮T3",4.73,0,"none","輕巡炮","140mm单装炮T3"],["140mm連裝炮T1",4.16,0,"none","輕巡炮","140mm连装炮T1"],["140mm連裝炮T2",3.64,0,"none","輕巡炮","140mm连装炮T2"],["140mm連裝炮T3",3.08,0,"none","輕巡炮","140mm连装炮T3"],["152mm單裝炮T3",2.68,0,"none","輕巡炮","152mm单装炮T3"],["152mm連裝炮T1",4.2,0,"none","輕巡炮","152mm连装炮T1"],["152mm連裝炮T2",3.69,0,"none","輕巡炮","152mm连装炮T2"],["152mm連裝炮T3",3.13,0,"none","輕巡炮","152mm连装炮T3"],["155mm三連裝炮T1",4.89,0,"none","輕巡炮","155mm三连装炮T1"],["155mm三連裝炮T2",4.26,0,"none","輕巡炮","155mm三连装炮T2"],["155mm三連裝炮T3",4.12,0,"none","輕巡炮","155mm三连装炮T3"],["B-1-K 單裝180mm主炮T0",1.5,0,"none","輕巡炮","B-1-K 单装180mm主炮T0"],["B-1-P 三聯裝180mm主炮Model1932T1",3.94,0,"none","輕巡炮","B-1-P 三联装180mm主炮Model1932T1"],["B-1-P 三聯裝180mm主炮Model1932T2",3.5,0,"none","輕巡炮","B-1-P 三联装180mm主炮Model1932T2"],["B-1-P 三聯裝180mm主炮Model1932T3",3.41,0,"none","輕巡炮","B-1-P 三联装180mm主炮Model1932T3"],["B-38 三聯裝152mm主炮MK-5T1",4.1,0,"none","輕巡炮","B-38 三联装152mm主炮MK-5T1"],["B-38 三聯裝152mm主炮MK-5T2",3.66,0,"none","輕巡炮","B-38 三联装152mm主炮MK-5T2"],["B-38 三聯裝152mm主炮MK-5T3",3.56,0,"none","輕巡炮","B-38 三联装152mm主炮MK-5T3"],["B-38 雙聯裝152mm主炮MK17T0",3.0,0,"none","輕巡炮","B-38 双联装152mm主炮MK17T0"],["三聯裝152mm主炮(白鷹)T1",5.41,0,"none","輕巡炮","三联装152mm主炮(白鹰)T1"],["三聯裝152mm主炮(白鷹)T2",5.11,0,"none","輕巡炮","三联装152mm主炮(白鹰)T2"],["三聯裝152mm主炮(白鷹)T3",4.59,0,"none","輕巡炮","三联装152mm主炮(白鹰)T3"],["三聯裝152mm主炮(皇家)T1",5.36,0,"none","輕巡炮","三联装152mm主炮(皇家)T1"],["三聯裝152mm主炮(皇家)T3",4.13,0,"none","輕巡炮","三联装152mm主炮(皇家)T3"],["三聯裝152mm主炮Mk16T0",4.58,0,"none","輕巡炮","三联装152mm主炮Mk16T0"],["三聯裝152mm主炮Mle1930(高爆彈)T0",3.4,0,"none","輕巡炮","三联装152mm主炮Mle1930(高爆弹)T0"],["三聯裝152mm主炮Mle1930T1",4.11,0,"none","輕巡炮","三联装152mm主炮Mle1930T1"],["三聯裝152mm主炮Mle1930T3",3.6,0,"none","輕巡炮","三联装152mm主炮Mle1930T3"],["三聯裝152mm主炮Model1934T1",3.82,0,"none","輕巡炮","三联装152mm主炮Model1934T1"],["三聯裝152mm主炮Model1934T3",3.5,0,"none","輕巡炮","三联装152mm主炮Model1934T3"],["三聯裝SKC25式150mm主炮T1",6.38,0,"none","輕巡炮","三联装SKC25式150mm主炮T1"],["三聯裝SKC25式150mm主炮T2",5.88,0,"none","輕巡炮","三联装SKC25式150mm主炮T2"],["三聯裝SKC25式150mm主炮T3",5.36,0,"none","輕巡炮","三联装SKC25式150mm主炮T3"],["三聯裝SKC25式150mm主炮改T0",3.0,0,"none","輕巡炮","三联装SKC25式150mm主炮改T0"],["單裝150mm主炮T1",2.77,0,"none","輕巡炮","单装150mm主炮T1"],["單裝152mm主炮T1",2.91,0,"none","輕巡炮","单装152mm主炮T1"],["單裝152mm主炮T3",2.43,0,"none","輕巡炮","单装152mm主炮T3"],["單裝152mm副炮T1",3.87,0,"none","輕巡炮","单装152mm副炮T1"],["單裝152mm副炮T2",3.65,0,"none","輕巡炮","单装152mm副炮T2"],["單裝152mm副炮T3",3.34,0,"none","輕巡炮","单装152mm副炮T3"],["單裝155mm副炮Mle1920T0",3.33,0,"none","輕巡炮","单装155mm副炮Mle1920T0"],["單裝SKC28式150mm主炮T1",2.0,0,"none","輕巡炮","单装SKC28式150mm主炮T1"],["單裝SKC28式150mm主炮T2",1.71,0,"none","輕巡炮","单装SKC28式150mm主炮T2"],["單裝SKC28式150mm主炮T3",1.38,0,"none","輕巡炮","单装SKC28式150mm主炮T3"],["單裝TbtsKC36式150mm主炮T1",2.5,0,"none","輕巡炮","单装TbtsKC36式150mm主炮T1"],["單裝TbtsKC36式150mm主炮T3",2.19,0,"none","輕巡炮","单装TbtsKC36式150mm主炮T3"],["雙聯152mm主炮Mk15T0",2.78,0,"none","輕巡炮","双联152mm主炮Mk15T0"],["雙聯152mm主炮T1",3.13,0,"none","輕巡炮","双联152mm主炮T1"],["雙聯152mm主炮T2",3.06,0,"none","輕巡炮","双联152mm主炮T2"],["雙聯152mm主炮T3",2.8,0,"none","輕巡炮","双联152mm主炮T3"],["雙聯裝152mm主炮Mk.XXVIT0",2.0,0,"none","輕巡炮","双联装152mm主炮Mk.XXVIT0"],["雙聯裝152mm主炮Mk.XXVIT3",2.0,0,"none","輕巡炮","双联装152mm主炮Mk.XXVIT3"],["雙聯裝152mm主炮Model1892T3",2.83,0,"none","輕巡炮","双联装152mm主炮Model1892T3"],["雙聯裝152mm主炮T1",4.0,0,"none","輕巡炮","双联装152mm主炮T1"],["雙聯裝152mm主炮T2",3.78,0,"none","輕巡炮","双联装152mm主炮T2"],["雙聯裝152mm主炮T3",3.39,0,"none","輕巡炮","双联装152mm主炮T3"],["雙聯裝152mm副炮T0",3.34,0,"none","輕巡炮","双联装152mm副炮T0"],["雙聯裝155mm主炮Mle1920T0",3.33,0,"none","輕巡炮","双联装155mm主炮Mle1920T0"],["雙聯裝SKC28式150mm副炮T0",3.11,0,"none","輕巡炮","双联装SKC28式150mm副炮T0"],["雙聯裝TbtsKC36式150mm主炮T1",3.57,0,"none","輕巡炮","双联装TbtsKC36式150mm主炮T1"],["雙聯裝TbtsKC36式150mm主炮T2",3.29,0,"none","輕巡炮","双联装TbtsKC36式150mm主炮T2"],["雙聯裝TbtsKC36式150mm主炮T3",3.0,0,"none","輕巡炮","双联装TbtsKC36式150mm主炮T3"],["試作型155mm三連裝炮改T0",4.28,0,"none","輕巡炮","试作型155mm三连装炮改T0"],["試作型B-1-P 三聯裝180mm主炮Model1932改T0",3.3,0,"none","輕巡炮","试作型B-1-P 三联装180mm主炮Model1932改T0"],["試作型三聯裝150mm五式高平兩用炮T0",4.58,0,"none","輕巡炮","试作型三联装150mm五式高平两用炮T0"],["試作型三聯裝152mm主炮Model1936T0",3.5,0,"none","輕巡炮","试作型三联装152mm主炮Model1936T0"],["試作型三聯裝152mm主炮T0",2.86,0,"none","輕巡炮","试作型三联装152mm主炮T0"],["試作型三聯裝152mm高平兩用炮Mk17T0",3.27,0,"none","輕巡炮","试作型三联装152mm高平两用炮Mk17T0"],["試作型雙聯裝SKC28式150mm主炮改T0",4.72,0,"none","輕巡炮","试作型双联装SKC28式150mm主炮改T0"],["試作型雙聯裝TbtsKC42T式150mm主炮T0",3.1,0,"none","輕巡炮","试作型双联装TbtsKC42T式150mm主炮T0"],["試作型四聯裝152mm主炮T0",3.1,0,"none","輕巡炮","试作型四联装152mm主炮T0"],["100mm88式火炮T0",1.32,0,"none","驅逐炮"],["120mm單裝炮(皇家)T1",0.9,0,"none","驅逐炮","120mm单装炮(皇家)T1"],["120mm單裝炮(皇家)T2",0.86,0,"none","驅逐炮","120mm单装炮(皇家)T2"],["120mm單裝炮(皇家)T3",0.76,0,"none","驅逐炮","120mm单装炮(皇家)T3"],["120mm單裝炮(重櫻)T1",1.22,0,"none","驅逐炮","120mm单装炮(重樱)T1"],["120mm單裝炮(重櫻)T2",1.16,0,"none","驅逐炮","120mm单装炮(重樱)T2"],["120mm單裝炮(重櫻)T3",1.02,0,"none","驅逐炮","120mm单装炮(重樱)T3"],["120mm單裝高角炮T0",1.01,0,"none","驅逐炮","120mm单装高角炮T0"],["127mm單裝兩用炮T0",1.54,0,"none","驅逐炮","127mm单装两用炮T0"],["127mm單裝炮T1",1.48,0,"none","驅逐炮","127mm单装炮T1"],["127mm單裝炮T2",1.29,0,"none","驅逐炮","127mm单装炮T2"],["127mm單裝炮T3",1.06,0,"none","驅逐炮","127mm单装炮T3"],["127mm單裝炮早期型T0",1.36,0,"none","驅逐炮","127mm单装炮早期型T0"],["127mm連裝炮T1",1.93,0,"none","驅逐炮","127mm连装炮T1"],["127mm連裝炮T2",1.73,0,"none","驅逐炮","127mm连装炮T2"],["127mm連裝炮T3",1.52,0,"none","驅逐炮","127mm连装炮T3"],["127mm連裝炮改T0",1.45,0,"none","驅逐炮","127mm连装炮改T0"],["127mm連裝炮（D型）T0",2.0,0,"none","驅逐炮","127mm连装炮（D型）T0"],["12磅長管炮T1",2.49,0,"none","驅逐炮","12磅长管炮T1"],["12磅長管炮T3",1.5,0,"none","驅逐炮","12磅长管炮T3"],["130mm單裝炮Mle1924T1",1.94,0,"none","驅逐炮","130mm单装炮Mle1924T1"],["130mm單裝炮Mle1924T3",1.7,0,"none","驅逐炮","130mm单装炮Mle1924T3"],["130mm單裝炮Model1913T0",1.4,0,"none","驅逐炮","130mm单装炮Model1913T0"],["130mm單裝炮T2",1.42,0,"none","驅逐炮","130mm单装炮T2"],["130mm單裝炮T3",1.2,0,"none","驅逐炮","130mm单装炮T3"],["138.6mm單裝炮Mle1923T3",2.02,0,"none","驅逐炮","138.6mm单装炮Mle1923T3"],["138.6mm單裝炮Mle1927T1",2.14,0,"none","驅逐炮","138.6mm单装炮Mle1927T1"],["138.6mm單裝炮Mle1927T2",1.83,0,"none","驅逐炮","138.6mm单装炮Mle1927T2"],["138.6mm單裝炮Mle1927T3",1.52,0,"none","驅逐炮","138.6mm单装炮Mle1927T3"],["138.6mm單裝炮Mle1929T1",2.16,0,"none","驅逐炮","138.6mm单装炮Mle1929T1"],["138.6mm單裝炮Mle1929T2",1.73,0,"none","驅逐炮","138.6mm单装炮Mle1929T2"],["138.6mm單裝炮Mle1929T3",1.6,0,"none","驅逐炮","138.6mm单装炮Mle1929T3"],["76mm火炮T1",0.78,0,"none","驅逐炮"],["76mm火炮T2",0.74,0,"none","驅逐炮"],["76mm火炮T3",0.67,0,"none","驅逐炮"],["B-13 雙聯裝130mm主炮B-2LMT1",2.12,0,"none","驅逐炮","B-13 双联装130mm主炮B-2LMT1"],["B-13 雙聯裝130mm主炮B-2LMT3",1.73,0,"none","驅逐炮","B-13 双联装130mm主炮B-2LMT3"],["三聯裝102mm副炮T1",3.36,0,"none","驅逐炮","三联装102mm副炮T1"],["三聯裝102mm副炮T2",3.13,0,"none","驅逐炮","三联装102mm副炮T2"],["三聯裝102mm副炮T3",2.87,0,"none","驅逐炮","三联装102mm副炮T3"],["十一年式120mm單裝炮T0",1.5,0,"none","驅逐炮","十一年式120mm单装炮T0"],["單裝102mm副炮T1",0.89,0,"none","驅逐炮","单装102mm副炮T1"],["單裝102mm副炮T2",0.86,0,"none","驅逐炮","单装102mm副炮T2"],["單裝102mm副炮T3",0.76,0,"none","驅逐炮","单装102mm副炮T3"],["單裝113mm高平兩用炮Mark IVT0",0.7,0,"none","驅逐炮","单装113mm高平两用炮Mark IVT0"],["單裝127mm主炮T1",1.28,0,"none","驅逐炮","单装127mm主炮T1"],["單裝127mm主炮T2",1.22,0,"none","驅逐炮","单装127mm主炮T2"],["單裝127mm主炮T3",1.09,0,"none","驅逐炮","单装127mm主炮T3"],["雙聯100mm98式高射炮T1",1.17,0,"none","驅逐炮","双联100mm98式高射炮T1"],["雙聯100mm98式高射炮T2",1.02,0,"none","驅逐炮","双联100mm98式高射炮T2"],["雙聯100mm98式高射炮T3",0.96,0,"none","驅逐炮","双联100mm98式高射炮T3"],["雙聯100mm98式高射炮改T0",0.9,0,"none","驅逐炮","双联100mm98式高射炮改T0"],["雙聯裝102mm副炮Mark XVIT0",1.38,0,"none","驅逐炮","双联装102mm副炮Mark XVIT0"],["雙聯裝102mm副炮T1",1.78,0,"none","驅逐炮","双联装102mm副炮T1"],["雙聯裝102mm副炮T2",1.7,0,"none","驅逐炮","双联装102mm副炮T2"],["雙聯裝102mm副炮T3",1.52,0,"none","驅逐炮","双联装102mm副炮T3"],["雙聯裝114mm高平兩用炮Mark IVT0",1.01,0,"none","驅逐炮","双联装114mm高平两用炮Mark IVT0"],["雙聯裝120mm主炮(撒丁)T1",2.36,0,"none","驅逐炮","双联装120mm主炮(撒丁)T1"],["雙聯裝120mm主炮(撒丁)T3",1.8,0,"none","驅逐炮","双联装120mm主炮(撒丁)T3"],["雙聯裝120mm主炮(皇家)T1",1.85,0,"none","驅逐炮","双联装120mm主炮(皇家)T1"],["雙聯裝120mm主炮(皇家)T2",1.68,0,"none","驅逐炮","双联装120mm主炮(皇家)T2"],["雙聯裝120mm主炮(皇家)T3",1.44,0,"none","驅逐炮","双联装120mm主炮(皇家)T3"],["雙聯裝120mm炮Model1933T0",1.61,0,"none","驅逐炮","双联装120mm炮Model1933T0"],["雙聯裝120mm炮Model1936T1",2.29,0,"none","驅逐炮","双联装120mm炮Model1936T1"],["雙聯裝120mm炮Model1936T3",1.59,0,"none","驅逐炮","双联装120mm炮Model1936T3"],["雙聯裝120mm高平兩用炮Mark XIT0",1.46,0,"none","驅逐炮","双联装120mm高平两用炮Mark XIT0"],["雙聯裝127mmKM40主炮T0",1.67,0,"none","驅逐炮","双联装127mmKM40主炮T0"],["雙聯裝127mm副炮T0",1.72,0,"none","驅逐炮","双联装127mm副炮T0"],["雙聯裝127mm高平兩用炮Mk12T1",1.93,0,"none","驅逐炮","双联装127mm高平两用炮Mk12T1"],["雙聯裝127mm高平兩用炮Mk12T2",1.63,0,"none","驅逐炮","双联装127mm高平两用炮Mk12T2"],["雙聯裝127mm高平兩用炮Mk12T3",1.53,0,"none","驅逐炮","双联装127mm高平两用炮Mk12T3"],["雙聯裝128mmSKC41高平兩用炮T1",2.21,0,"none","驅逐炮","双联装128mmSKC41高平两用炮T1"],["雙聯裝128mmSKC41高平兩用炮T2",1.88,0,"none","驅逐炮","双联装128mmSKC41高平两用炮T2"],["雙聯裝128mmSKC41高平兩用炮T3",1.5,0,"none","驅逐炮","双联装128mmSKC41高平两用炮T3"],["雙聯裝128mmSKC41高平兩用炮改T0",1.5,0,"none","驅逐炮","双联装128mmSKC41高平两用炮改T0"],["雙聯裝130mm主炮Mle1935T1",1.46,0,"none","驅逐炮","双联装130mm主炮Mle1935T1"],["雙聯裝130mm主炮Mle1935T3",1.36,0,"none","驅逐炮","双联装130mm主炮Mle1935T3"],["雙聯裝134mm高炮T1",1.65,0,"none","驅逐炮","双联装134mm高炮T1"],["雙聯裝134mm高炮T2",1.47,0,"none","驅逐炮","双联装134mm高炮T2"],["雙聯裝134mm高炮T3",1.27,0,"none","驅逐炮","双联装134mm高炮T3"],["雙聯裝135mm主炮Model1938T1",2.0,0,"none","驅逐炮","双联装135mm主炮Model1938T1"],["雙聯裝135mm主炮Model1938T2",1.73,0,"none","驅逐炮","双联装135mm主炮Model1938T2"],["雙聯裝135mm主炮Model1938T3",1.6,0,"none","驅逐炮","双联装135mm主炮Model1938T3"],["雙聯裝138.6mm主炮Mle1934T0",1.65,0,"none","驅逐炮","双联装138.6mm主炮Mle1934T0"],["四聯裝130mm副炮Mle1932T0",1.28,0,"none","驅逐炮","四联装130mm副炮Mle1932T0"],["舊式重火炮T1",4.46,0,"none","驅逐炮","旧式重火炮T1"],["舊式重火炮T3",3.5,0,"none","驅逐炮","旧式重火炮T3"],["試作型五式127mm連裝炮T0",1.4,0,"none","驅逐炮","试作型五式127mm连装炮T0"],["試作型雙聯裝127mm主炮Mle1948T0",1.1,0,"none","驅逐炮","试作型双联装127mm主炮Mle1948T0"],["試作型雙聯裝127mm高平兩用炮Mk16T0",2.3,0,"none","驅逐炮","试作型双联装127mm高平两用炮Mk16T0"],["試作型雙聯裝130mm主炮Model1936T0",1.73,0,"none","驅逐炮","试作型双联装130mm主炮Model1936T0"],["試作型雙聯裝137mm高平兩用炮Mk1T0",3.2,0,"none","驅逐炮","试作型双联装137mm高平两用炮Mk1T0"],["雙聯裝203mm主炮Mle1924(潛艇用)T0",3.06,0,"none","絮庫夫炮","双联装203mm主炮Mle1924(潜艇用)T0"],["533mm魚雷Mk35(4連發射)T0",26.0,0,"torpedo","水面魚雷","533mm鱼雷Mk35(4连发射)T0"],["550mm魚雷組（三聯裝+雙聯裝）T0",29.0,0,"torpedo","水面魚雷","550mm鱼雷组（三联装+双联装）T0"],["三聯裝533mm磁性魚雷T1",28.86,0,"torpedo","水面魚雷","三联装533mm磁性鱼雷T1"],["三聯裝533mm磁性魚雷T2",25.61,0,"torpedo","水面魚雷","三联装533mm磁性鱼雷T2"],["三聯裝533mm磁性魚雷T3",22.21,0,"torpedo","水面魚雷","三联装533mm磁性鱼雷T3"],["三聯裝533mm魚雷Mark IXT0",23.38,0,"torpedo","水面魚雷","三联装533mm鱼雷Mark IXT0"],["三聯裝533mm魚雷Mk17T0",21.44,0,"torpedo","水面魚雷","三联装533mm鱼雷Mk17T0"],["三聯裝533mm魚雷T1",25.75,0,"torpedo","水面魚雷","三联装533mm鱼雷T1"],["三聯裝533mm魚雷T2",24.53,0,"torpedo","水面魚雷","三联装533mm鱼雷T2"],["三聯裝533mm魚雷T3",21.81,0,"torpedo","水面魚雷","三联装533mm鱼雷T3"],["三聯裝550mm魚雷T1",27.84,0,"torpedo","水面魚雷","三联装550mm鱼雷T1"],["三聯裝550mm魚雷T3",20.69,0,"torpedo","水面魚雷","三联装550mm鱼雷T3"],["三聯裝610mm魚雷T1",31.76,0,"torpedo","水面魚雷","三联装610mm鱼雷T1"],["三聯裝610mm魚雷T2",28.32,0,"torpedo","水面魚雷","三联装610mm鱼雷T2"],["三聯裝610mm魚雷T3",24.46,0,"torpedo","水面魚雷","三联装610mm鱼雷T3"],["三聯裝610mm魚雷改T3",23.41,0,"torpedo","水面魚雷","三联装610mm鱼雷改T3"],["五聯裝533mm磁性魚雷T1",32.46,0,"torpedo","水面魚雷","五联装533mm磁性鱼雷T1"],["五聯裝533mm磁性魚雷T2",30.93,0,"torpedo","水面魚雷","五联装533mm磁性鱼雷T2"],["五聯裝533mm磁性魚雷T3",29.4,0,"torpedo","水面魚雷","五联装533mm磁性鱼雷T3"],["五聯裝533mm魚雷Mark IXT0",28.0,0,"torpedo","水面魚雷","五联装533mm鱼雷Mark IXT0"],["五聯裝533mm魚雷Mk17T0",26.4,0,"torpedo","水面魚雷","五联装533mm鱼雷Mk17T0"],["五聯裝533mm魚雷T1",32.15,0,"torpedo","水面魚雷","五联装533mm鱼雷T1"],["五聯裝533mm魚雷T2",27.83,0,"torpedo","水面魚雷","五联装533mm鱼雷T2"],["五聯裝533mm魚雷T3",26.44,0,"torpedo","水面魚雷","五联装533mm鱼雷T3"],["五聯裝610mm魚雷T0",28.6,0,"torpedo","水面魚雷","五联装610mm鱼雷T0"],["雙聯裝550mm魚雷T1",22.75,0,"torpedo","水面魚雷","双联装550mm鱼雷T1"],["雙聯裝550mm魚雷T3",19.42,0,"torpedo","水面魚雷","双联装550mm鱼雷T3"],["雙聯裝610mm魚雷T1",24.08,0,"torpedo","水面魚雷","双联装610mm鱼雷T1"],["雙聯裝610mm魚雷T2",23.21,0,"torpedo","水面魚雷","双联装610mm鱼雷T2"],["雙聯裝610mm魚雷T3",20.75,0,"torpedo","水面魚雷","双联装610mm鱼雷T3"],["四聯裝533mm磁性魚雷T1",31.13,0,"torpedo","水面魚雷","四联装533mm磁性鱼雷T1"],["四聯裝533mm磁性魚雷T2",26.8,0,"torpedo","水面魚雷","四联装533mm磁性鱼雷T2"],["四聯裝533mm磁性魚雷T3",25.47,0,"torpedo","水面魚雷","四联装533mm磁性鱼雷T3"],["四聯裝533mm磁性魚雷改T0",25.47,0,"torpedo","水面魚雷","四联装533mm磁性鱼雷改T0"],["四聯裝533mm魚雷Mark IXT0",24.7,0,"torpedo","水面魚雷","四联装533mm鱼雷Mark IXT0"],["四聯裝533mm魚雷Mk17T0",22.94,0,"torpedo","水面魚雷","四联装533mm鱼雷Mk17T0"],["四聯裝533mm魚雷T1",30.05,0,"torpedo","水面魚雷","四联装533mm鱼雷T1"],["四聯裝533mm魚雷T2",26.79,0,"torpedo","水面魚雷","四联装533mm鱼雷T2"],["四聯裝533mm魚雷T3",23.14,0,"torpedo","水面魚雷","四联装533mm鱼雷T3"],["四聯裝550mm魚雷T3",24.49,0,"torpedo","水面魚雷","四联装550mm鱼雷T3"],["四聯裝550mm魚雷改（彈藥調整）T0",24.3,0,"torpedo","水面魚雷","四联装550mm鱼雷改（弹药调整）T0"],["四聯裝550mm魚雷（彈藥調整）T3",24.49,0,"torpedo","水面魚雷","四联装550mm鱼雷（弹药调整）T3"],["四聯裝610mm魚雷T1",34.96,0,"torpedo","水面魚雷","四联装610mm鱼雷T1"],["四聯裝610mm魚雷T2",30.04,0,"torpedo","水面魚雷","四联装610mm鱼雷T2"],["四聯裝610mm魚雷T3",28.54,0,"torpedo","水面魚雷","四联装610mm鱼雷T3"],["四聯裝610mm魚雷改T0",28.33,0,"torpedo","水面魚雷","四联装610mm鱼雷改T0"],["試作型三聯裝550mm魚雷改（彈藥調整）T0",21.0,0,"torpedo","水面魚雷","试作型三联装550mm鱼雷改（弹药调整）T0"],["試作型四聯裝533毫米魚雷Si 270T0",21.0,0,"torpedo","水面魚雷","试作型四联装533毫米鱼雷Si 270T0"],["試作型四聯裝610mm魚雷（巡洋用）T0",27.0,0,"torpedo","水面魚雷","试作型四联装610mm鱼雷（巡洋用）T0"],["潛艇用533mm魚雷Si 270T1",16.0,0,"none","潛艇魚雷","潜艇用533mm鱼雷Si 270T1"],["潛艇用550mm24V魚雷T1",21.22,0,"none","潛艇魚雷","潜艇用550mm24V鱼雷T1"],["潛艇用550mm24V魚雷T2",18.62,0,"none","潛艇魚雷","潜艇用550mm24V鱼雷T2"],["潛艇用550mm24V魚雷T3",15.3,0,"none","潛艇魚雷","潜艇用550mm24V鱼雷T3"],["潛艇用92式潛射魚雷T1",21.88,0,"none","潛艇魚雷","潜艇用92式潜射鱼雷T1"],["潛艇用92式潛射魚雷T2",19.29,0,"none","潛艇魚雷","潜艇用92式潜射鱼雷T2"],["潛艇用92式潛射魚雷T3",15.96,0,"none","潛艇魚雷","潜艇用92式潜射鱼雷T3"],["潛艇用92式潛射魚雷改T0",16.89,0,"none","潛艇魚雷","潜艇用92式潜射鱼雷改T0"],["潛艇用95式純氧魚雷T1",19.15,0,"none","潛艇魚雷","潜艇用95式纯氧鱼雷T1"],["潛艇用95式純氧魚雷T2",15.96,0,"none","潛艇魚雷","潜艇用95式纯氧鱼雷T2"],["潛艇用95式純氧魚雷T3",14.63,0,"none","潛艇魚雷","潜艇用95式纯氧鱼雷T3"],["潛艇用95式純氧魚雷改T0",15.14,0,"none","潛艇魚雷","潜艇用95式纯氧鱼雷改T0"],["潛艇用96式純氧魚雷T3",14.91,0,"none","潛艇魚雷","潜艇用96式纯氧鱼雷T3"],["潛艇用G7a魚雷T1",20.55,0,"none","潛艇魚雷","潜艇用G7a鱼雷T1"],["潛艇用G7a魚雷T2",17.96,0,"none","潛艇魚雷","潜艇用G7a鱼雷T2"],["潛艇用G7a魚雷T3",14.63,0,"none","潛艇魚雷","潜艇用G7a鱼雷T3"],["潛艇用G7e聲導魚雷T1",17.69,0,"none","潛艇魚雷","潜艇用G7e声导鱼雷T1"],["潛艇用G7e聲導魚雷T2",14.63,0,"none","潛艇魚雷","潜艇用G7e声导鱼雷T2"],["潛艇用G7e聲導魚雷T3",13.3,0,"none","潛艇魚雷","潜艇用G7e声导鱼雷T3"],["潛艇用G7e聲導魚雷改T0",13.8,0,"none","潛艇魚雷","潜艇用G7e声导鱼雷改T0"],["潛艇用Mark 12魚雷-菲里T0",18.54,0,"none","潛艇魚雷","潜艇用Mark 12鱼雷-菲里T0"],["潛艇用Mark 14魚雷T1",32.32,0,"none","潛艇魚雷","潜艇用Mark 14鱼雷T1"],["潛艇用Mark 14魚雷T2",29.93,0,"none","潛艇魚雷","潜艇用Mark 14鱼雷T2"],["潛艇用Mark 14魚雷T3",25.94,0,"none","潛艇魚雷","潜艇用Mark 14鱼雷T3"],["潛艇用Mark 16魚雷T1",33.99,0,"none","潛艇魚雷","潜艇用Mark 16鱼雷T1"],["潛艇用Mark 16魚雷T2",26.27,0,"none","潛艇魚雷","潜艇用Mark 16鱼雷T2"],["潛艇用Mark 16魚雷T3",24.61,0,"none","潛艇魚雷","潜艇用Mark 16鱼雷T3"],["潛艇用Mark 18魚雷T0",13.57,0,"none","潛艇魚雷","潜艇用Mark 18鱼雷T0"],["潛艇用Mark 20 S魚雷-彼得T0",21.81,0,"none","潛艇魚雷","潜艇用Mark 20 S鱼雷-彼得T0"],["潛艇用Mark 28魚雷T0",12.52,0,"none","潛艇魚雷","潜艇用Mark 28鱼雷T0"],["潛艇用Mark VIII魚雷T3",26.6,0,"none","潛艇魚雷","潜艇用Mark VIII鱼雷T3"],["100mm雙聯裝防空炮SM-5-1sT1",1.56,0,"none","防空炮","100mm双联装防空炮SM-5-1sT1"],["100mm連裝高炮T0",1.28,0,"none","防空炮","100mm连装高炮T0"],["102mm高射炮T1",1.39,0,"none","防空炮"],["102mm高射炮T2",1.24,0,"none","防空炮"],["102mm高射炮T3",1.06,0,"none","防空炮"],["12.7mm防空機槍T1",0.39,0,"none","防空炮","12.7mm防空机枪T1"],["12.7mm防空機槍T2",0.37,0,"none","防空炮","12.7mm防空机枪T2"],["12.7mm防空機槍T3",0.33,0,"none","防空炮","12.7mm防空机枪T3"],["120mm高射炮Mark VIIIT0",1.2,0,"none","防空炮"],["127mm連裝高射炮T1",1.97,0,"none","防空炮","127mm连装高射炮T1"],["127mm連裝高射炮T2",1.76,0,"none","防空炮","127mm连装高射炮T2"],["127mm連裝高射炮T3",1.52,0,"none","防空炮","127mm连装高射炮T3"],["127mm連裝高角炮改(定時引信)T0",1.6,0,"none","防空炮","127mm连装高角炮改(定时引信)T0"],["127mm連裝高角炮改T0",1.5,0,"none","防空炮","127mm连装高角炮改T0"],["20mm厄利孔高射炮Mark IIT0",0.32,0,"none","防空炮"],["20mm厄利孔高射炮T1",0.55,0,"none","防空炮"],["20mm厄利孔高射炮T2",0.53,0,"none","防空炮"],["20mm厄利孔高射炮T3",0.47,0,"none","防空炮"],["25mm三連裝高射機槍T1",0.82,0,"none","防空炮","25mm三连装高射机枪T1"],["25mm三連裝高射機槍T2",0.73,0,"none","防空炮","25mm三连装高射机枪T2"],["25mm三連裝高射機槍T3",0.64,0,"none","防空炮","25mm三连装高射机枪T3"],["25mm連裝高射機槍T1",0.78,0,"none","防空炮","25mm连装高射机枪T1"],["25mm連裝高射機槍T2",0.7,0,"none","防空炮","25mm连装高射机枪T2"],["25mm連裝高射機槍T3",0.61,0,"none","防空炮","25mm连装高射机枪T3"],["25mm高射機槍T1",0.63,0,"none","防空炮","25mm高射机枪T1"],["25mm高射機槍T2",0.59,0,"none","防空炮","25mm高射机枪T2"],["25mm高射機槍T3",0.53,0,"none","防空炮","25mm高射机枪T3"],["37mm機槍T1",0.74,0,"none","防空炮","37mm机枪T1"],["37mm機槍T2",0.7,0,"none","防空炮","37mm机枪T2"],["37mm機槍T3",0.63,0,"none","防空炮","37mm机枪T3"],["37mm防空炮70-KT2",0.89,0,"none","防空炮"],["37mm防空炮70-KT3",0.76,0,"none","防空炮"],["37mm高射炮Mle1925T3",1.16,0,"none","防空炮"],["76mm高射炮(白鷹)T1",1.16,0,"none","防空炮","76mm高射炮(白鹰)T1"],["76mm高射炮(白鷹)T2",1.02,0,"none","防空炮","76mm高射炮(白鹰)T2"],["76mm高射炮(白鷹)T3",0.88,0,"none","防空炮","76mm高射炮(白鹰)T3"],["76mm高射炮(重櫻)T1",1.16,0,"none","防空炮","76mm高射炮(重樱)T1"],["76mm高射炮(重櫻)T3",0.88,0,"none","防空炮","76mm高射炮(重樱)T3"],["76mm高射炮改進型T0",0.86,0,"none","防空炮","76mm高射炮改进型T0"],["80mm98式連裝高炮T0",1.28,0,"none","防空炮","80mm98式连装高炮T0"],["80mm高射炮T0",1.0,0,"none","防空炮"],["90mm單裝高角炮Model1939T1",1.08,0,"none","防空炮","90mm单装高角炮Model1939T1"],["90mm單裝高角炮Model1939T2",0.94,0,"none","防空炮","90mm单装高角炮Model1939T2"],["90mm單裝高角炮Model1939T3",0.9,0,"none","防空炮","90mm单装高角炮Model1939T3"],["B-34 100mm雙聯裝防空炮MZ-14T1",1.39,0,"none","防空炮","B-34 100mm双联装防空炮MZ-14T1"],["B-34 100mm雙聯裝防空炮MZ-14T2",1.24,0,"none","防空炮","B-34 100mm双联装防空炮MZ-14T2"],["B-34 100mm雙聯裝防空炮MZ-14T3",1.06,0,"none","防空炮","B-34 100mm双联装防空炮MZ-14T3"],["B-54 100mm雙聯裝防空炮T2",1.67,0,"none","防空炮","B-54 100mm双联装防空炮T2"],["B-54 100mm雙聯裝防空炮T3",1.44,0,"none","防空炮","B-54 100mm双联装防空炮T3"],["九六式25mm三連裝暴風避盾機炮T0",0.56,0,"none","防空炮","九六式25mm三连装暴风避盾机炮T0"],["八聯裝40mm「砰砰」炮T1",1.42,0,"none","防空炮","八联装40mm“砰砰”炮T1"],["八聯裝40mm「砰砰」炮T2",1.23,0,"none","防空炮","八联装40mm“砰砰”炮T2"],["八聯裝40mm「砰砰」炮T3",1.17,0,"none","防空炮","八联装40mm“砰砰”炮T3"],["六聯裝40mm博福斯對空機炮T0",1.18,0,"none","防空炮","六联装40mm博福斯对空机炮T0"],["單裝40mm Flak28機炮T0",0.49,0,"none","防空炮","单装40mm Flak28机炮T0"],["單裝65mmModel1939高炮T3",1.0,0,"none","防空炮","单装65mmModel1939高炮T3"],["雙管20mm厄利孔高射炮Mark VT0",0.32,0,"none","防空炮","双管20mm厄利孔高射炮Mark VT0"],["雙管20mm厄利孔高射炮T1",0.67,0,"none","防空炮","双管20mm厄利孔高射炮T1"],["雙管20mm厄利孔高射炮T2",0.6,0,"none","防空炮","双管20mm厄利孔高射炮T2"],["雙管20mm厄利孔高射炮T3",0.52,0,"none","防空炮","双管20mm厄利孔高射炮T3"],["雙聯105mmSKC高炮T1",1.5,0,"none","防空炮","双联105mmSKC高炮T1"],["雙聯105mmSKC高炮T2",1.3,0,"none","防空炮","双联105mmSKC高炮T2"],["雙聯105mmSKC高炮T3",1.24,0,"none","防空炮","双联105mmSKC高炮T3"],["雙聯105mmSKC高炮改進型(定時引信)T0",1.49,0,"none","防空炮","双联105mmSKC高炮改进型(定时引信)T0"],["雙聯105mmSKC高炮改進型T0",1.2,0,"none","防空炮","双联105mmSKC高炮改进型T0"],["雙聯37mm Flak M43機槍T0",0.67,0,"none","防空炮","双联37mm Flak M43机枪T0"],["雙聯37mm手拉機槍T1",1.03,0,"none","防空炮","双联37mm手拉机枪T1"],["雙聯37mm手拉機槍T2",0.92,0,"none","防空炮","双联37mm手拉机枪T2"],["雙聯37mm手拉機槍T3",0.79,0,"none","防空炮","双联37mm手拉机枪T3"],["雙聯37mm機槍Model1932T1",1.04,0,"none","防空炮","双联37mm机枪Model1932T1"],["雙聯37mm機槍Model1932T2",0.93,0,"none","防空炮","双联37mm机枪Model1932T2"],["雙聯37mm機槍Model1932T3",0.8,0,"none","防空炮","双联37mm机枪Model1932T3"],["雙聯37mm高射炮Mle1933T3",0.97,0,"none","防空炮","双联37mm高射炮Mle1933T3"],["雙聯37mm高射炮Mle1936T0",0.73,0,"none","防空炮","双联37mm高射炮Mle1936T0"],["雙聯40mm博福斯對空機炮T1",1.04,0,"none","防空炮","双联40mm博福斯对空机炮T1"],["雙聯40mm博福斯對空機炮T2",0.92,0,"none","防空炮","双联40mm博福斯对空机炮T2"],["雙聯40mm博福斯對空機炮T3",0.79,0,"none","防空炮","双联40mm博福斯对空机炮T3"],["雙聯裝100mm高炮Mle1937T3",1.23,0,"none","防空炮","双联装100mm高炮Mle1937T3"],["雙聯裝100mm高炮Mle1945T0",1.15,0,"none","防空炮","双联装100mm高炮Mle1945T0"],["雙聯裝100mm高炮T3",1.3,0,"none","防空炮","双联装100mm高炮T3"],["雙聯裝113mm高射炮T1",1.66,0,"none","防空炮","双联装113mm高射炮T1"],["雙聯裝113mm高射炮T2",1.44,0,"none","防空炮","双联装113mm高射炮T2"],["雙聯裝113mm高射炮T3",1.36,0,"none","防空炮","双联装113mm高射炮T3"],["雙聯裝127mm高平兩用炮Mk12(定時引信)T0",1.64,0,"none","防空炮","双联装127mm高平两用炮Mk12(定时引信)T0"],["雙聯裝134mm高炮(定時引信)T0",1.97,0,"none","防空炮","双联装134mm高炮(定时引信)T0"],["雙聯裝134mm高炮T0",1.76,0,"none","防空炮","双联装134mm高炮T0"],["雙聯裝40mm「砰砰」炮T1",1.04,0,"none","防空炮","双联装40mm“砰砰”炮T1"],["雙聯裝40mm「砰砰」炮T2",0.98,0,"none","防空炮","双联装40mm“砰砰”炮T2"],["雙聯裝40mm「砰砰」炮T3",0.88,0,"none","防空炮","双联装40mm“砰砰”炮T3"],["雙聯裝40mm博福斯STAAGT0",0.8,0,"none","防空炮","双联装40mm博福斯STAAGT0"],["雙聯裝40mm博福斯對空機炮Mark IT0",0.79,0,"none","防空炮","双联装40mm博福斯对空机炮Mark IT0"],["雙聯裝40mm博福斯海茲梅耶T0",0.87,0,"none","防空炮","双联装40mm博福斯海兹梅耶T0"],["雙聯裝57mmL/60博福斯對空機炮Mle1951T0",0.78,0,"none","防空炮","双联装57mmL/60博福斯对空机炮Mle1951T0"],["雙聯裝76mmRF火炮Mk27T0",0.72,0,"none","防空炮","双联装76mmRF火炮Mk27T0"],["雙聯裝76mmRF火炮Mk37T0",1.0,0,"none","防空炮","双联装76mmRF火炮Mk37T0"],["雙聯裝88mmSKC32高炮T0",1.08,0,"none","防空炮","双联装88mmSKC32高炮T0"],["雙聯裝Breda13.2mm高炮T3",0.33,0,"none","防空炮","双联装Breda13.2mm高炮T3"],["雙聯裝Breda20mm高炮T3",0.5,0,"none","防空炮","双联装Breda20mm高炮T3"],["四聯40mm博福斯對空機炮T1",1.26,0,"none","防空炮","四联40mm博福斯对空机炮T1"],["四聯40mm博福斯對空機炮T2",1.09,0,"none","防空炮","四联40mm博福斯对空机炮T2"],["四聯40mm博福斯對空機炮T3",1.04,0,"none","防空炮","四联40mm博福斯对空机炮T3"],["四聯裝20mm MG機槍T1",0.93,0,"none","防空炮","四联装20mm MG机枪T1"],["四聯裝20mm MG機槍T2",0.89,0,"none","防空炮","四联装20mm MG机枪T2"],["四聯裝20mm MG機槍T3",0.79,0,"none","防空炮","四联装20mm MG机枪T3"],["四聯裝20mm厄利孔高射炮Mk15T0",0.51,0,"none","防空炮","四联装20mm厄利孔高射炮Mk15T0"],["四聯裝28mm「芝加哥鋼琴」T1",1.14,0,"none","防空炮","四联装28mm“芝加哥钢琴”T1"],["四聯裝28mm「芝加哥鋼琴」T2",1.01,0,"none","防空炮","四联装28mm“芝加哥钢琴”T2"],["四聯裝28mm「芝加哥鋼琴」T3",0.87,0,"none","防空炮","四联装28mm“芝加哥钢琴”T3"],["四聯裝40mm「砰砰」炮T1",1.34,0,"none","防空炮","四联装40mm“砰砰”炮T1"],["四聯裝40mm「砰砰」炮T2",1.2,0,"none","防空炮","四联装40mm“砰砰”炮T2"],["四聯裝40mm「砰砰」炮T3",1.04,0,"none","防空炮","四联装40mm“砰砰”炮T3"],["毘式40mm連裝機槍T1",1.03,0,"none","防空炮","毘式40mm连装机枪T1"],["毘式40mm連裝機槍T2",0.92,0,"none","防空炮","毘式40mm连装机枪T2"],["毘式40mm連裝機槍T3",0.79,0,"none","防空炮","毘式40mm连装机枪T3"],["試作型55mm Gerät 58防空炮T0",0.45,0,"none","防空炮","试作型55mm Gerät 58防空炮T0"],["試作型五式40mm高射機關炮T0",0.71,0,"none","防空炮","试作型五式40mm高射机关炮T0"],["試作型六聯裝Scotti20mm機炮Model1941T0",1.0,0,"none","防空炮","试作型六联装Scotti20mm机炮Model1941T0"],["試作型雙聯90mm高角炮Model1939T0",1.03,0,"none","防空炮","试作型双联90mm高角炮Model1939T0"],["試作型四聯裝30mm機炮T0",0.9,0,"none","防空炮","试作型四联装30mm机炮T0"],["九三式純氧魚雷T1",null,10,"none","設備","九三式纯氧鱼雷T1"],["九三式純氧魚雷T2",null,10,"none","設備","九三式纯氧鱼雷T2"],["九三式純氧魚雷T3",null,10,"none","設備","九三式纯氧鱼雷T3"],["珍貴貨物箱T0",null,10,"none","設備","珍贵货物箱T0"],["球形實心彈T0",null,25,"none","設備","球形实心弹T0"],["電動揚彈機T1",null,3,"none","設備","电动扬弹机T1"],["電動揚彈機T2",null,7,"none","設備","电动扬弹机T2"],["電動揚彈機T3",null,19,"none","設備","电动扬弹机T3"],["鏈式裝彈機T1",null,7,"none","設備","链式装弹机T1"],["鏈式裝彈機T2",null,17,"none","設備","链式装弹机T2"],["鏈式裝彈機T3",null,35,"none","設備","链式装弹机T3"]];
+const DB_PLANES=[["Ar-197艦載戰鬥機T0",12.05,"戰鬥機","Ar-197舰载战斗机T0"],["BF-109T艦載戰鬥機T1",11.43,"戰鬥機","BF-109T舰载战斗机T1"],["BF-109T艦載戰鬥機T2",10.63,"戰鬥機","BF-109T舰载战斗机T2"],["BF-109T艦載戰鬥機T3",9.78,"戰鬥機","BF-109T舰载战斗机T3"],["D.790T0",9.01,"戰鬥機"],["F2A水牛(薩奇隊)T0",9.44,"戰鬥機","F2A水牛(萨奇队)T0"],["F2A水牛T1",12.8,"戰鬥機"],["F2A水牛T2",12.48,"戰鬥機"],["F2A水牛T3",11.69,"戰鬥機"],["F4F野貓T1",12.16,"戰鬥機","F4F野猫T1"],["F4F野貓T2",11.44,"戰鬥機","F4F野猫T2"],["F4F野貓T3",10.55,"戰鬥機","F4F野猫T3"],["F4U(VF-17「海盜」中隊)T0",10.2,"戰鬥機","F4U(VF-17“海盗”中队)T0"],["F4U海盜T1",12.58,"戰鬥機","F4U海盗T1"],["F4U海盜T2",11.85,"戰鬥機","F4U海盗T2"],["F4U海盜T3",11.03,"戰鬥機","F4U海盗T3"],["F6F地獄貓(HVAR搭載型)T0",10.65,"戰鬥機","F6F地狱猫(HVAR搭载型)T0"],["F6F地獄貓T1",12.04,"戰鬥機","F6F地狱猫T1"],["F6F地獄貓T2",11.15,"戰鬥機","F6F地狱猫T2"],["F6F地獄貓T3",10.9,"戰鬥機","F6F地狱猫T3"],["F7F虎貓T0",10.81,"戰鬥機","F7F虎猫T0"],["F8F熊貓T0",9.64,"戰鬥機","F8F熊猫T0"],["G.50箭式戰鬥機T1",11.63,"戰鬥機","G.50箭式战斗机T1"],["G.50箭式戰鬥機T3",10.24,"戰鬥機","G.50箭式战斗机T3"],["GL.2艦載戰鬥機T0",11.44,"戰鬥機","GL.2舰载战斗机T0"],["I-15T0",9.98,"戰鬥機"],["LGL.32T0",11.0,"戰鬥機"],["Me-155A艦載戰鬥機T1",10.44,"戰鬥機","Me-155A舰载战斗机T1"],["Me-155A艦載戰鬥機T2",9.51,"戰鬥機","Me-155A舰载战斗机T2"],["Me-155A艦載戰鬥機T3",9.24,"戰鬥機","Me-155A舰载战斗机T3"],["Re.2001公羊T1",12.54,"戰鬥機"],["Re.2001公羊T3",10.97,"戰鬥機"],["XF5F天箭T0",8.98,"戰鬥機"],["九六式艦戰T1",11.56,"戰鬥機","九六式舰战T1"],["九六式艦戰T2",10.78,"戰鬥機","九六式舰战T2"],["九六式艦戰T3",10.76,"戰鬥機","九六式舰战T3"],["海噴火FR.47T0",10.62,"戰鬥機","海喷火FR.47T0"],["海噴火T1",12.54,"戰鬥機","海喷火T1"],["海噴火T2",11.86,"戰鬥機","海喷火T2"],["海噴火T3",10.97,"戰鬥機","海喷火T3"],["海大黃蜂T0",10.61,"戰鬥機","海大黄蜂T0"],["海怒T0",10.61,"戰鬥機"],["海鬥士T1",11.59,"戰鬥機","海斗士T1"],["海鬥士T2",11.38,"戰鬥機","海斗士T2"],["海鬥士T3",10.64,"戰鬥機","海斗士T3"],["海毒牙T1",11.84,"戰鬥機"],["海毒牙T2",10.86,"戰鬥機"],["海毒牙T3",10.6,"戰鬥機"],["海颶風T3",10.51,"戰鬥機","海飓风T3"],["烈風T1",11.81,"戰鬥機","烈风T1"],["烈風T2",10.76,"戰鬥機","烈风T2"],["烈風T3",10.44,"戰鬥機","烈风T3"],["紫電改二T0",10.71,"戰鬥機","紫电改二T0"],["試作型XF2A-4水牛T0",11.76,"戰鬥機","试作型XF2A-4水牛T0"],["試作型XF5U飛碟T0",11.0,"戰鬥機","试作型XF5U飞碟T0"],["試作型紫電改四T0",10.2,"戰鬥機","试作型紫电改四T0"],["試作艦載型BF-109GT0",10.58,"戰鬥機","试作舰载型BF-109GT0"],["試作艦載型FW-190 A-5T0",11.37,"戰鬥機","试作舰载型FW-190 A-5T0"],["試作艦載型FW-190 A-6/R6T0",11.1,"戰鬥機","试作舰载型FW-190 A-6/R6T0"],["試作艦載型FW-190 G-3/R1T0",9.7,"戰鬥機","试作舰载型FW-190 G-3/R1T0"],["試作艦載型La-9T0",11.7,"戰鬥機","试作舰载型La-9T0"],["試作艦載型Yak-1T0",9.31,"戰鬥機","试作舰载型Yak-1T0"],["試作艦載型Yak-3T0",9.31,"戰鬥機","试作舰载型Yak-3T0"],["試作艦載型Yak-7T0",10.0,"戰鬥機","试作舰载型Yak-7T0"],["零戰三二型T0",10.0,"戰鬥機","零战三二型T0"],["零戰二一型T1",11.63,"戰鬥機","零战二一型T1"],["零戰二一型T2",10.95,"戰鬥機","零战二一型T2"],["零戰二一型T3",10.24,"戰鬥機","零战二一型T3"],["零戰五二型T1",10.59,"戰鬥機","零战五二型T1"],["零戰五二型T2",9.76,"戰鬥機","零战五二型T2"],["零戰五二型T3",9.52,"戰鬥機","零战五二型T3"],["AD-1天襲者T0",13.2,"轟炸機","AD-1天袭者T0"],["BTD-1毀滅者T1",14.68,"轟炸機","BTD-1毁灭者T1"],["BTD-1毀滅者T2",12.02,"轟炸機","BTD-1毁灭者T2"],["BTD-1毀滅者T3",11.71,"轟炸機","BTD-1毁灭者T3"],["F4U海盜（VBF-94中隊）T0",9.8,"轟炸機","F4U海盗（VBF-94中队）T0"],["He-50b艦載轟炸機T0",11.9,"轟炸機","He-50b舰载轰炸机T0"],["Ju-87C俯衝轟炸機T1",13.57,"轟炸機","Ju-87C俯冲轰炸机T1"],["Ju-87C俯衝轟炸機T2",12.64,"轟炸機","Ju-87C俯冲轰炸机T2"],["Ju-87C俯衝轟炸機T3",11.57,"轟炸機","Ju-87C俯冲轰炸机T3"],["LBShT0",11.71,"轟炸機"],["LN.401T0",10.8,"轟炸機"],["R-5轟炸機T0",12.0,"轟炸機","R-5轰炸机T0"],["SB2C地獄俯衝者T1",13.71,"轟炸機","SB2C地狱俯冲者T1"],["SB2C地獄俯衝者T2",12.89,"轟炸機","SB2C地狱俯冲者T2"],["SB2C地獄俯衝者T3",11.88,"轟炸機","SB2C地狱俯冲者T3"],["SBD無畏(麥克拉斯基隊)T0",11.71,"轟炸機","SBD无畏(麦克拉斯基队)T0"],["SBD無畏T1",14.03,"轟炸機","SBD无畏T1"],["SBD無畏T2",13.77,"轟炸機","SBD无畏T2"],["SBD無畏T3",12.64,"轟炸機","SBD无畏T3"],["V-156-FT0",11.44,"轟炸機"],["九九式艦爆T1",12.7,"轟炸機","九九式舰爆T1"],["九九式艦爆T2",11.9,"轟炸機","九九式舰爆T2"],["九九式艦爆T3",10.91,"轟炸機","九九式舰爆T3"],["九九式艦爆改T0",10.51,"轟炸機","九九式舰爆改T0"],["實驗型XSB3C-1T0",11.9,"轟炸機","实验型XSB3C-1T0"],["彗星T1",11.83,"轟炸機"],["彗星T2",10.71,"轟炸機"],["彗星T3",10.44,"轟炸機"],["彗星一二型甲T0",9.98,"轟炸機"],["彗星二一型T0",12.97,"轟炸機"],["梭魚(831中隊)T0",10.38,"轟炸機","梭鱼(831中队)T0"],["海燕T1",11.11,"轟炸機"],["海燕T2",10.24,"轟炸機"],["海燕T3",9.18,"轟炸機"],["螢火蟲(1771中隊)T0",10.8,"轟炸機","萤火虫(1771中队)T0"],["螢火蟲T0",11.11,"轟炸機","萤火虫T0"],["試作艦載型Su-2T0",12.0,"轟炸機","试作舰载型Su-2T0"],["試作艦載型Su-6T0",11.8,"轟炸機","试作舰载型Su-6T0"],["試作艦載型Ta 152C-1/R14T0",12.2,"轟炸機","试作舰载型Ta 152C-1/R14T0"],["試作艦載型天雷T0",12.0,"轟炸機","试作舰载型天雷T0"],["賊鷗T1",12.77,"轟炸機","贼鸥T1"],["賊鷗T2",12.57,"轟炸機","贼鸥T2"],["賊鷗T3",11.77,"轟炸機","贼鸥T3"],["Ar-195艦載魚雷機T0",14.23,"魚雷機","Ar-195舰载鱼雷机T0"],["BR.810T0",10.0,"魚雷機"],["FW-190 F-8/U2T0",11.2,"魚雷機"],["Fi-167艦載魚雷機T0",11.44,"魚雷機","Fi-167舰载鱼雷机T0"],["Ju-87 D-4T0",11.17,"魚雷機"],["Late.299T0",13.8,"魚雷機"],["PL.10T0",13.5,"魚雷機"],["PL.7艦載魚雷機T0",14.7,"魚雷機","PL.7舰载鱼雷机T0"],["TBD蹂躪者(VT-8中隊)T0",12.04,"魚雷機","TBD蹂躏者(VT-8中队)T0"],["TBD蹂躪者T1",15.36,"魚雷機","TBD蹂躏者T1"],["TBD蹂躪者T2",15.03,"魚雷機","TBD蹂躏者T2"],["TBD蹂躪者T3",14.13,"魚雷機","TBD蹂躏者T3"],["TBF復仇者T1",16.43,"魚雷機","TBF复仇者T1"],["TBF復仇者T2",15.56,"魚雷機","TBF复仇者T2"],["TBF復仇者T3",14.57,"魚雷機","TBF复仇者T3"],["TBM復仇者(VT-18中隊)T0",12.04,"魚雷機","TBM复仇者(VT-18中队)T0"],["XTB2D-1天空海盜T0",12.17,"魚雷機","XTB2D-1天空海盗T0"],["九七式艦攻T1",14.35,"魚雷機","九七式舰攻T1"],["九七式艦攻T2",14.09,"魚雷機","九七式舰攻T2"],["九七式艦攻T3",13.37,"魚雷機","九七式舰攻T3"],["九七式艦攻改T0",12.38,"魚雷機","九七式舰攻改T0"],["劍魚(818中隊)T0",10.97,"魚雷機","剑鱼(818中队)T0"],["劍魚T1",14.03,"魚雷機","剑鱼T1"],["劍魚T2",13.1,"魚雷機","剑鱼T2"],["劍魚T3",11.97,"魚雷機","剑鱼T3"],["天山T1",13.84,"魚雷機"],["天山T2",13.02,"魚雷機"],["天山T3",11.63,"魚雷機"],["天山改T0",11.4,"魚雷機"],["梭魚T1",11.9,"魚雷機","梭鱼T1"],["梭魚T2",10.64,"魚雷機","梭鱼T2"],["梭魚T3",10.31,"魚雷機","梭鱼T3"],["流星T1",13.04,"魚雷機"],["流星T2",11.77,"魚雷機"],["流星T3",11.37,"魚雷機"],["流星改T0",11.37,"魚雷機"],["火冠T0",10.51,"魚雷機"],["火把T0",11.64,"魚雷機"],["試作型VIT-2(VK-107)T0",12.5,"魚雷機","试作型VIT-2(VK-107)T0"],["試作型VIT-2（模式調整）T0",11.6,"魚雷機","试作型VIT-2（模式调整）T0"],["試作型彩雲(艦攻型)T0",10.6,"魚雷機","试作型彩云(舰攻型)T0"],["試作型旗魚T0",10.7,"魚雷機","试作型旗鱼T0"],["青花魚T1",12.04,"魚雷機","青花鱼T1"],["青花魚T2",11.24,"魚雷機","青花鱼T2"],["青花魚T3",9.98,"魚雷機","青花鱼T3"],["飛龍T0",11.64,"魚雷機","飞龙T0"],["FBA 19T2",16.69,"水上機"],["FBA 19T3",13.43,"水上機"],["二式水上戰鬥機T0",14.23,"水上機","二式水上战斗机T0"],["強風T0",12.05,"水上機","强风T0"],["晴嵐T0",14.3,"水上機","晴岚T0"],["瑞雲T1",17.39,"水上機","瑞云T1"],["瑞雲T2",15.83,"水上機","瑞云T2"],["瑞雲T3",13.97,"水上機","瑞云T3"],["試作型F8F熊貓（浮筒型）T0",13.2,"水上機","试作型F8F熊猫（浮筒型）T0"],["TBM-3復仇者(反潛)T1",3.92,"反潛機","TBM-3复仇者(反潜)T1"],["TBM-3復仇者(反潛)T2",3.51,"反潛機","TBM-3复仇者(反潜)T2"],["TBM-3復仇者(反潛)T3",2.86,"反潛機","TBM-3复仇者(反潜)T3"],["TBM復仇者(VT-51中隊)T0",2.86,"反潛機","TBM复仇者(VT-51中队)T0"],["劍魚Mark II-ASV(反潛)T1",4.28,"反潛機","剑鱼Mark II-ASV(反潜)T1"],["劍魚Mark II-ASV(反潛)T2",3.76,"反潛機","剑鱼Mark II-ASV(反潜)T2"],["劍魚Mark II-ASV(反潛)T3",3.06,"反潛機","剑鱼Mark II-ASV(反潜)T3"],["塘鵝T0",3.06,"反潛機","塘鹅T0"]];
+const SEED_DB = {
+  characters:DB_CHARACTERS.map(a=>({name:a[0],reload:a[1],shipType:a[2]||'',planeCounts:a[3]||[0,0,0],alias:a[4]||'',slots:a[5]||'',source:'海事局 Wiki'})),
+  weapons:DB_WEAPONS.map(a=>({name:a[0],cd:a[1],reload:a[2]||0,weaponType:a[3]||'none',category:a[4]||'',alias:a[5]||'',source:'海事局 Wiki，裝備+10強滿'})),
+  planes:DB_PLANES.map(a=>({name:a[0],cd:a[1],reload:0,planeType:a[2]||'',alias:a[3]||'',source:'海事局 Wiki，裝備+10強滿'}))
+};
+
+let uidCounter = 1;
+function uid(){ return 'r' + Date.now().toString(36) + (uidCounter++).toString(36); }
+function clone(v){ return JSON.parse(JSON.stringify(v)); }
+function num(v, fallback){
+  if(v === '' || v === null || v === undefined) return fallback === undefined ? null : fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : (fallback === undefined ? null : fallback);
+}
+function n0(v){ const n = num(v,0); return n === null ? 0 : n; }
+function fmt(v, digits){
+  if(v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return Number(v).toFixed(digits === undefined ? 4 : digits);
+}
+function fmtSigned(v, digits){
+  if(v === null || v === undefined || !Number.isFinite(v)) return '—';
+  const s = fmt(Math.abs(v), digits === undefined ? 2 : digits);
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + s;
+}
+function esc(v){
+  return String(v === null || v === undefined ? '' : v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function blankRow(mode){
+  return {
+    id:uid(), mode:mode || 'general', characterName:'', characterReload:null,
+    weaponType:mode === 'carrier' ? 'airstrike' : mode === 'enemy' ? 'none' : 'cross',
+    enemyInterval:20, enemyStart:null,
+    weaponName:'', weaponCD:null, equipCdCut:0, charCdCut:0,
+    weaponReload:0, techReload:0, catReload:0, skillReloadPct:0,
+    targetCD:null, equipCode:'', note:'',
+    planeCounts:[3,3,3], planeNames:['','',''], planeCDs:[null,null,null],
+    carrierEquipCdCut:0, carrierWeaponReload:0, carrierTechReload:0, carrierCatReload:0,
+    carrierSkillReloadPct:0, carrierSkillCdCut:0
+  };
+}
+function exampleRows(){
+  const a = blankRow('general');
+  Object.assign(a,{characterName:'蘇維埃聯盟',characterReload:159,weaponCD:20.65,weaponType:'cross',
+    techReload:1,targetCD:18});
+  const b = blankRow('general');
+  Object.assign(b,{characterName:'安克拉治',characterReload:175,weaponCD:25.47,weaponType:'none',
+    weaponReload:46,techReload:7,targetCD:20});
+  const c = blankRow('general');
+  Object.assign(c,{characterName:'獅',characterReload:181,weaponCD:20.65,weaponType:'cross',techReload:1,targetCD:17.5});
+  const d = blankRow('carrier');
+  Object.assign(d,{characterName:'怨仇',characterReload:135,planeCounts:[3,3,3],planeCDs:[10.44,9.98,10.6],
+    carrierEquipCdCut:4,carrierTechReload:17,carrierSkillReloadPct:10,targetCD:19});
+  const e = blankRow('carrier');
+  Object.assign(e,{characterName:'信濃',characterReload:128,planeCounts:[2,3,4],planeCDs:[11.9,9.98,10],
+    carrierTechReload:17,targetCD:20.35});
+  return [a,b,c,d,e];
+}
+function defaultState(){
+  return {rows:exampleRows(), db:clone(SEED_DB), dbMeta:clone(DB_META), settings:{rounds:3, view:{start:0,end:66}, timelineCollapsed:false}};
+}
+
+function normalizeWeaponType(v){
+  const s = String(v || '').toLowerCase();
+  if(['cross','跨射','後排主炮','战列炮','戰列炮','大口径重巡炮','大口徑重巡炮'].includes(s)) return 'cross';
+  if(['torpedo','魚雷','鱼雷','水面鱼雷','水面魚雷'].includes(s)) return 'torpedo';
+  if(['airstrike','air','空襲','空袭'].includes(s)) return 'airstrike';
+  return 'none';
+}
+function sanitizeDb(db){
+  const src = db || {};
+  const characters = Array.isArray(src.characters) ? src.characters.filter(x=>x && x.name).map(x=>({
+    name:String(x.name), reload:num(x.reload), shipType:String(x.shipType || x.type || ''),
+    planeCounts:[0,1,2].map(i=>n0(Array.isArray(x.planeCounts) ? x.planeCounts[i] : 0)),
+    alias:String(x.alias || ''), slots:String(x.slots || ''), source:String(x.source || '')
+  })) : [];
+  const weapons = Array.isArray(src.weapons) ? src.weapons.filter(x=>x && x.name).map(x=>({
+    name:String(x.name), cd:num(x.cd), reload:n0(x.reload),
+    weaponType:normalizeWeaponType(x.weaponType || x.category || x.type), category:String(x.category || ''), alias:String(x.alias || ''), source:String(x.source || '')
+  })) : [];
+  const planes = Array.isArray(src.planes) ? src.planes.filter(x=>x && x.name).map(x=>({
+    name:String(x.name), cd:num(x.cd), reload:n0(x.reload),
+    planeType:String(x.planeType || x.type || ''), alias:String(x.alias || ''), source:String(x.source || '')
+  })) : [];
+  return {characters,weapons,planes};
+}
+function sanitizeRow(raw){
+  const row = blankRow(raw && (raw.mode === 'carrier' || raw.mode === 'enemy') ? raw.mode : 'general');
+  if(!raw || typeof raw !== 'object') return row;
+  Object.keys(row).forEach(k=>{
+    if(raw[k] !== undefined) row[k] = raw[k];
+  });
+  row.id = String(raw.id || uid());
+  row.mode = (raw.mode === 'carrier' || raw.mode === 'enemy') ? raw.mode : 'general';
+  row.weaponType = normalizeWeaponType(raw.weaponType);
+  if(row.mode === 'carrier' && !raw.weaponType) row.weaponType = 'airstrike';
+  row.planeCounts = [0,1,2].map(i=>n0(Array.isArray(raw.planeCounts) ? raw.planeCounts[i] : row.planeCounts[i]));
+  row.planeNames = [0,1,2].map(i=>String(Array.isArray(raw.planeNames) ? (raw.planeNames[i] || '') : ''));
+  row.planeCDs = [0,1,2].map(i=>num(Array.isArray(raw.planeCDs) ? raw.planeCDs[i] : null));
+  ['characterReload','weaponCD','targetCD','enemyInterval','enemyStart'].forEach(k=>row[k]=num(row[k]));
+  ['equipCdCut','charCdCut','weaponReload','techReload','catReload','skillReloadPct',
+   'carrierEquipCdCut','carrierWeaponReload','carrierTechReload','carrierCatReload',
+   'carrierSkillReloadPct','carrierSkillCdCut'].forEach(k=>row[k]=n0(row[k]));
+  ['characterName','weaponName','equipCode','note'].forEach(k=>row[k]=String(row[k] || ''));
+  return row;
+}
+function sanitizeState(raw){
+  const base = defaultState();
+  if(!raw || typeof raw !== 'object') return base;
+  const dbRaw = raw.db || raw.database || raw;
+  const db = sanitizeDb(dbRaw);
+  const rows = Array.isArray(raw.rows) && raw.rows.length ? raw.rows.map(sanitizeRow) : base.rows;
+  const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  const view = settings.view && typeof settings.view === 'object' ? settings.view : base.settings.view;
+  let viewStart = num(view.start,0), viewEnd = num(view.end,66);
+  if(!(viewEnd > viewStart)){ viewStart = 0; viewEnd = 66; }
+  return {
+    rows,
+    db:(db.characters.length || db.weapons.length || db.planes.length) ? db : base.db,
+    dbMeta:(raw.dbMeta && typeof raw.dbMeta === 'object') ? raw.dbMeta : base.dbMeta,
+    settings:{
+      rounds:Math.min(6,Math.max(1,Math.round(n0(settings.rounds) || 3))),
+      view:{start:viewStart, end:viewEnd},
+      timelineCollapsed:settings.timelineCollapsed === true
+    }
+  };
+}
+
+let state = sanitizeState(EMBEDDED_STATE || defaultState());
+let timelineCollapsed = !!(state.settings && state.settings.timelineCollapsed);
+let resetArmed = false;
+
+const rowsEl = document.getElementById('rows');
+const labelsEl = document.getElementById('timelineLabels');
+const canvas = document.getElementById('timelineCanvas');
+const viewReadout = document.getElementById('viewReadout');
+const statusEl = document.getElementById('status');
+let statusTimer = null;
+function showStatus(msg, ms){
+  statusEl.textContent = msg;
+  statusEl.classList.add('show');
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(()=>statusEl.classList.remove('show'), ms || 3200);
+}
+
+/* ===== 欄位自動保存（localStorage，與資料庫分開的鍵）=====
+   保存 rows + settings（輪次／時間軸檢視／收合），與資料庫鍵
+   azur-lane-cd-db-v1 互不干擾。啟動優先序：此裝置的自動保存 >
+   EMBEDDED_STATE 快照 > 範例列；離線 HTML 的 EMBEDDED_STATE 是首次
+   開啟的快照，之後同來源的自動保存覆蓋它。清除全部／還原範例會
+   立即覆寫此鍵（空白列／範例列），重開不會跳回舊列。
+   localStorage 不可用（被擋／隱私模式／配額滿）時靜默降級，
+   只在工具列小字提示未保存，不中斷操作。 */
+const STATE_STORAGE_KEY = 'azur-lane-cd-state-v1';
+const saveStateHintEl = document.getElementById('saveStateHint');
+let saveStateTimer = null;
+let saveStateAvailable = true;
+function setSaveStateHint(text, warn){
+  if(!saveStateHintEl) return;
+  saveStateHintEl.textContent = text;
+  saveStateHintEl.classList.toggle('warn', !!warn);
+}
+function saveStateTimeLabel(iso){
+  const d = new Date(iso);
+  if(!Number.isFinite(d.getTime())) return '';
+  const pad = n=>String(n).padStart(2,'0');
+  return '（' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '）';
+}
+function writeSavedState(){
+  if(saveStateTimer){ clearTimeout(saveStateTimer); saveStateTimer = null; }
+  try{
+    const savedAt = new Date().toISOString();
+    localStorage.setItem(STATE_STORAGE_KEY,
+      JSON.stringify({rows:state.rows, settings:state.settings, savedAt:savedAt}));
+    saveStateAvailable = true;
+    setSaveStateHint('已自動保存於此裝置' + saveStateTimeLabel(savedAt));
+    return true;
+  }catch(e){
+    saveStateAvailable = false;
+    setSaveStateHint('此環境無法自動保存，離開後欄位會重置（可用匯出 JSON／下載離線 HTML 保存）', true);
+    return false;
+  }
+}
+function scheduleSaveState(){
+  if(saveStateAvailable) setSaveStateHint('自動保存中…');
+  if(saveStateTimer) clearTimeout(saveStateTimer);
+  saveStateTimer = setTimeout(writeSavedState, 400);
+}
+function loadSavedState(){
+  let saved = null;
+  try{ saved = JSON.parse(localStorage.getItem(STATE_STORAGE_KEY) || 'null'); }
+  catch(e){
+    saveStateAvailable = false;
+    setSaveStateHint('此環境無法自動保存，離開後欄位會重置（可用匯出 JSON／下載離線 HTML 保存）', true);
+    return false;
+  }
+  if(!saved || !Array.isArray(saved.rows) || !saved.rows.length){
+    setSaveStateHint('欄位會自動保存於此裝置');
+    return false;
+  }
+  const seen = new Set();
+  state.rows = saved.rows.map(raw=>{
+    const row = sanitizeRow(raw);
+    if(seen.has(row.id)) row.id = uid();
+    seen.add(row.id);
+    return row;
+  });
+  const s = (saved.settings && typeof saved.settings === 'object') ? saved.settings : {};
+  const view = (s.view && typeof s.view === 'object') ? s.view : {};
+  let viewStart = num(view.start,0), viewEnd = num(view.end,66);
+  if(!(viewEnd > viewStart)){ viewStart = 0; viewEnd = 66; }
+  state.settings = {
+    rounds:Math.min(6,Math.max(1,Math.round(n0(s.rounds) || 3))),
+    view:{start:viewStart, end:viewEnd},
+    timelineCollapsed:s.timelineCollapsed === true
+  };
+  timelineCollapsed = state.settings.timelineCollapsed;
+  setSaveStateHint('已還原自動保存的欄位' + (saved.savedAt ? saveStateTimeLabel(saved.savedAt) : ''));
+  return true;
+}
+function applyTimelineCollapsedUI(){
+  document.getElementById('timelineBody').classList.toggle('hidden', timelineCollapsed);
+  document.getElementById('toggleTimeline').textContent = timelineCollapsed ? '展開' : '收合';
+}
+/* debounce 尚未寫入就離開／切到背景時，立即補寫，避免最後一次編輯遺失 */
+window.addEventListener('pagehide', ()=>{ if(saveStateTimer) writeSavedState(); });
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'hidden' && saveStateTimer) writeSavedState();
+});
+
+function calcRow(row){
+  const B = n0(row.characterReload);
+  if(row.mode === 'enemy'){
+    const interval = num(row.enemyInterval);
+    const start = num(row.enemyStart);
+    return {mode:'enemy',B:0,outside:0,effectiveReload:null,red:1,factor:null,
+      actualCD:null,target:null,baseCD:null,requiredOutside:null,outsideDiff:null,
+      enemyInterval:interval, enemyStart:(start !== null && start >= 0) ? start : interval};
+  }
+  if(row.mode === 'carrier'){
+    const counts = row.planeCounts.map(n0);
+    const cds = row.planeCDs.map(v=>num(v));
+    const total = counts.reduce((s,v)=>s+v,0);
+    const weightedSum = counts.reduce((s,c,i)=>s + c * n0(cds[i]),0);
+    const avgPlaneCD = total > 0 ? weightedSum / total : null;
+    const baseCD = avgPlaneCD === null ? null : 2.2 * avgPlaneCD;
+    const outside = n0(row.carrierWeaponReload) + n0(row.carrierTechReload) + n0(row.carrierCatReload);
+    const skill = n0(row.carrierSkillReloadPct);
+    const red = 1 - (n0(row.carrierEquipCdCut) + n0(row.carrierSkillCdCut)) / 100;
+    const effectiveReload = (B + outside) * (1 + skill / 100);
+    const factor = effectiveReload > -100 ? Math.sqrt(200 / (100 + effectiveReload)) : null;
+    const planesValid = total > 0 && weightedSum > 0 && counts.every((c,i)=>c<=0 || (cds[i] !== null && cds[i] > 0));
+    const actualCD = planesValid && baseCD !== null && baseCD > 0 && factor !== null && red > 0 ? baseCD * factor * red : null;
+    const target = num(row.targetCD);
+    let requiredOutside = null, requiredPlaneSum = null, requiredAvgPlaneCD = null;
+    if(target !== null && target > 0 && red > 0 && weightedSum > 0 && total > 0 && (1 + skill/100) !== 0){
+      const inner = (target / (2.2 * weightedSum * red)) * total;
+      requiredOutside = (200 / Math.pow(inner,2) - 100) / (1 + skill/100) - B;
+    }
+    if(target !== null && target > 0 && factor !== null && red > 0 && total > 0){
+      requiredPlaneSum = target / (2.2 * factor * red) * total;
+      requiredAvgPlaneCD = requiredPlaneSum / total;
+    }
+    return {mode:'carrier',B,outside,effectiveReload,red,factor,actualCD,target,baseCD,
+      total,weightedSum,avgPlaneCD,requiredOutside,requiredPlaneSum,requiredAvgPlaneCD,
+      outsideDiff:requiredOutside === null ? null : requiredOutside - outside};
+  }
+  const C = num(row.weaponCD);
+  const outside = n0(row.weaponReload) + n0(row.techReload) + n0(row.catReload);
+  const skill = n0(row.skillReloadPct);
+  const red = 1 - (n0(row.equipCdCut) + n0(row.charCdCut)) / 100;
+  const effectiveReload = (B + outside) * (1 + skill / 100);
+  const factor = effectiveReload > -100 ? Math.sqrt(200 / (100 + effectiveReload)) : null;
+  const actualCD = C !== null && C > 0 && factor !== null && red > 0 ? C * factor * red : null;
+  const target = num(row.targetCD);
+  let requiredOutside = null, requiredWeaponCD = null;
+  if(target !== null && target > 0 && C !== null && C > 0 && red > 0 && (1 + skill/100) !== 0){
+    requiredOutside = (200 / Math.pow(target / (C * red),2) - 100) / (1 + skill/100) - B;
+  }
+  if(target !== null && target > 0 && factor !== null && red > 0){
+    requiredWeaponCD = target / (factor * red);
+  }
+  return {mode:'general',B,outside,effectiveReload,red,factor,actualCD,target,baseCD:C,
+    requiredOutside,requiredWeaponCD,outsideDiff:requiredOutside === null ? null : requiredOutside - outside};
+}
+
+function publicGroup(row){
+  if(row.mode === 'enemy') return 'none';
+  if(row.mode === 'carrier') return 'airstrike';
+  return row.weaponType || 'none';
+}
+function simulate(){
+  const rounds = state.settings.rounds;
+  const calcs = state.rows.map(calcRow);
+  const results = state.rows.map(()=>[]);
+  const queue = [];
+  state.rows.forEach((row,i)=>{
+    const cd = calcs[i].actualCD;
+    if(cd !== null && cd > 0) queue.push({row:i,round:1,ready:cd});
+  });
+  const lastFire = {};
+  while(queue.length){
+    queue.sort((a,b)=>a.ready-b.ready || a.row-b.row || a.round-b.round);
+    const ev = queue.shift();
+    const row = state.rows[ev.row];
+    const group = publicGroup(row);
+    const gcd = WEAPON_TYPES[group] ? WEAPON_TYPES[group].gcd : 0;
+    let fire = ev.ready;
+    if(gcd > 0 && lastFire[group] !== undefined) fire = Math.max(fire,lastFire[group] + gcd);
+    if(gcd > 0) lastFire[group] = fire;
+    results[ev.row].push({round:ev.round,ready:ev.ready,fire:fire,delay:fire-ev.ready,group:gcd>0?group:null,gcd:gcd});
+    if(ev.round < rounds){
+      const cd = calcs[ev.row].actualCD;
+      const nextReady = row.mode === 'carrier' ? cd * (ev.round + 1) : fire + cd;
+      queue.push({row:ev.row,round:ev.round+1,ready:nextReady});
+    }
+  }
+  results.forEach(list=>list.sort((a,b)=>a.round-b.round));
+  return {calcs,results};
+}
+
+const PICKER_LIMIT = 30;
+function dbItems(kind){ return kind === 'character' ? state.db.characters : kind === 'weapon' ? state.db.weapons : state.db.planes; }
+function dbHaystack(kind,item){
+  if(kind === 'character') return (item.name+' '+(item.alias||'')+' '+(item.shipType||'')+' '+(item.slots||'')).toLowerCase();
+  if(kind === 'weapon') return (item.name+' '+(item.alias||'')+' '+(item.category||'')).toLowerCase();
+  return (item.name+' '+(item.alias||'')+' '+(item.planeType||'')).toLowerCase();
+}
+function dbSearch(kind,query,limit){
+  const items = dbItems(kind);
+  const q = String(query || '').trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/) : [];
+  const scored = [];
+  items.forEach((item,index)=>{
+    if(!tokens.length){ scored.push({item,index,score:0}); return; }
+    const hay = dbHaystack(kind,item);
+    if(!tokens.every(t=>hay.includes(t))) return;
+    const name = item.name.toLowerCase(), alias = String(item.alias || '').toLowerCase();
+    let score = 3;
+    if(name === q || alias.split(' ').includes(q)) score = 0;
+    else if(name.startsWith(q)) score = 1;
+    else if(name.includes(q) || alias.includes(q)) score = 2;
+    scored.push({item,index,score});
+  });
+  scored.sort((a,b)=>a.score-b.score || a.index-b.index);
+  return {total:scored.length, results:scored.slice(0,limit || PICKER_LIMIT)};
+}
+function dbItemSub(kind,item){
+  if(kind === 'character'){
+    let sub = (item.shipType || '艦種未填') + ' · 裝填 ' + (item.reload === null ? '未填' : item.reload);
+    if(item.slots) sub += ' · ' + item.slots;
+    else if(item.planeCounts && item.planeCounts.some(v=>v>0)) sub += ' · 飛機 ' + item.planeCounts.join('/');
+    return sub;
+  }
+  if(kind === 'weapon'){
+    let sub = (item.category || WEAPON_TYPES[item.weaponType].label) + ' · ';
+    sub += item.cd === null ? '裝填 +' + fmt(item.reload,0) + '（設備，無 CD）'
+      : 'CD ' + fmt(item.cd,2) + (item.reload ? ' · 裝填 +' + fmt(item.reload,0) : '');
+    if(item.weaponType === 'cross') sub += ' · 公共CD 1.0s';
+    if(item.weaponType === 'torpedo') sub += ' · 公共CD 0.5s';
+    return sub;
+  }
+  return (item.planeType || '類型未填') + ' · CD ' + fmt(item.cd,2) + (item.reload ? ' · 裝填 +' + fmt(item.reload,0) : '');
+}
+function pickerHtml(kind,row,planeIdx,label){
+  const total = dbItems(kind).length;
+  const noun = kind === 'character' ? '角色' : kind === 'weapon' ? '武器／設備' : '飛機';
+  return '<div class="picker-field"><span>' + esc(label) + '</span><div class="picker">' +
+    '<input type="search" data-picker-input data-picker-kind="' + kind + '" data-row="' + row.id + '"' +
+    (planeIdx === null ? '' : ' data-plane="' + planeIdx + '"') +
+    ' placeholder="關鍵字搜尋 · 共 ' + total + ' 筆" autocomplete="off" aria-label="' + esc(label) + '">' +
+    '<div class="picker-results hidden" data-picker-results></div></div></div>';
+}
+function renderPickerResults(input){
+  const box = input.parentElement.querySelector('[data-picker-results]');
+  if(!box) return;
+  const kind = input.dataset.pickerKind;
+  const found = dbSearch(kind,input.value,PICKER_LIMIT);
+  let html = found.results.map(r =>
+    '<button type="button" class="picker-item" data-picker-pick data-picker-kind="' + kind + '" data-index="' + r.index +
+    '" data-row="' + input.dataset.row + '"' +
+    (input.dataset.plane === undefined ? '' : ' data-plane="' + input.dataset.plane + '"') +
+    '><strong>' + esc(r.item.name) + '</strong><small>' + esc(dbItemSub(kind,r.item)) + '</small></button>').join('');
+  if(!found.total) html = '<div class="picker-note">找不到符合的項目，換個關鍵字試試。</div>';
+  else if(found.total > found.results.length)
+    html += '<div class="picker-note">共 ' + found.total + ' 筆，顯示前 ' + found.results.length + ' 筆；輸入更多關鍵字縮小範圍。</div>';
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+function hidePickerResults(except){
+  rowsEl.querySelectorAll('[data-picker-results]').forEach(box=>{
+    if(box !== except) box.classList.add('hidden');
+  });
+}
+function numberField(row, field, label, step){
+  const v = row[field];
+  return '<label>' + esc(label) + '<input type="number" step="' + (step || 'any') + '" inputmode="decimal" data-row="' + row.id + '" data-field="' + field + '" value="' + (v === null || v === undefined ? '' : esc(v)) + '"></label>';
+}
+function textField(row, field, label, placeholder){
+  return '<label>' + esc(label) + '<input type="text" data-row="' + row.id + '" data-field="' + field + '" value="' + esc(row[field]) + '" placeholder="' + esc(placeholder || '') + '"></label>';
+}
+function outputBox(title, key, cls, note){
+  return '<div class="output ' + (cls || '') + '"><small>' + esc(title) + '</small><strong class="num" data-output="' + key + '">—</strong>' +
+    (note ? '<em data-output-note="' + key + '">' + esc(note) + '</em>' : '') + '</div>';
+}
+
+function rowHtml(row, index){
+  const calc = calcRow(row);
+  const typeOptions = Object.keys(WEAPON_TYPES).map(k =>
+    '<option value="' + k + '"' + (row.weaponType === k ? ' selected' : '') + '>' + esc(WEAPON_TYPES[k].label) + '</option>'
+  ).join('');
+  let body = '';
+  const modeSelect = '<label>計算模式<select data-row="' + row.id + '" data-select="mode">' +
+      '<option value="general"' + (row.mode==='general'?' selected':'') + '>一般武器</option>' +
+      '<option value="carrier"' + (row.mode==='carrier'?' selected':'') + '>航母空襲</option>' +
+      '<option value="enemy"' + (row.mode==='enemy'?' selected':'') + '>敵人</option></select></label>';
+  if(row.mode === 'enemy'){
+    body += '<div class="field-grid wide">' + modeSelect +
+      textField(row,'characterName','敵人名稱') + '</div>';
+  } else {
+    body += '<div class="field-grid wide">' + modeSelect +
+      pickerHtml('character',row,null,'從資料庫選角色') +
+      textField(row,'characterName','角色名稱') +
+      '<label>武器類型（判斷公共 CD）<select data-row="' + row.id + '" data-select="weaponType">' + typeOptions + '</select></label>' +
+    '</div>';
+  }
+
+  if(row.mode === 'general'){
+    body += '<div class="field-grid">' +
+      numberField(row,'characterReload','角色裝填值 B') +
+      pickerHtml('weapon',row,null,'從資料庫選武器／設備') +
+      textField(row,'weaponName','武器名稱（記錄用）') +
+      numberField(row,'weaponCD','武器 CD C（秒）') +
+      numberField(row,'equipCdCut','設備減少 CD 效果 D（%）') +
+      numberField(row,'charCdCut','角色減少 CD 效果 E（%）') +
+      numberField(row,'weaponReload','武器裝填值 F') +
+      numberField(row,'techReload','科技裝填值 G') +
+      numberField(row,'catReload','貓咪裝填值 H') +
+      numberField(row,'skillReloadPct','角色技能裝填效果 I（%）') +
+      numberField(row,'targetCD','目標 CD K（秒）') +
+    '</div>';
+    body += '<div class="outputs">' +
+      outputBox('實際 CD J（秒）','actualCD','main') +
+      outputBox('達到目標所需的角色外裝填總量 L','requiredOutside','','武器＋科技＋貓合計') +
+      outputBox('與目前角色外裝填差值','outsideDiff','warn','正數還差，負數可少配') +
+      outputBox('達到目標所需的武器 CD M（秒）','requiredWeaponCD') +
+      outputBox('有效裝填','effectiveReload','','(B+F+G+H)×(1+I%)') +
+      outputBox('目前角色外裝填','outside','','F+G+H') +
+    '</div>';
+  } else if(row.mode === 'carrier') {
+    body += '<div class="single-col">' +
+      numberField(row,'characterReload','角色裝填值 B') +
+    '</div>';
+    body += '<div class="plane-grid">';
+    for(let i=0;i<3;i++){
+      body += '<div class="plane-slot"><h4>飛機 ' + (i+1) + '</h4>' +
+        pickerHtml('plane',row,i,'從資料庫選飛機') +
+        '<label>飛機名稱（記錄用）<input type="text" data-row="' + row.id + '" data-plane-name="' + i + '" value="' + esc(row.planeNames[i]) + '"></label>' +
+        '<label>數量 ' + ['C','D','E'][i] + '<input type="number" step="any" inputmode="decimal" data-row="' + row.id + '" data-plane-count="' + i + '" value="' + esc(row.planeCounts[i]) + '"></label>' +
+        '<label>飛機 CD ' + ['F','G','H'][i] + '（秒）<input type="number" step="any" inputmode="decimal" data-row="' + row.id + '" data-plane-cd="' + i + '" value="' + (row.planeCDs[i]===null?'':esc(row.planeCDs[i])) + '"></label>' +
+      '</div>';
+    }
+    body += '</div>';
+    body += '<div class="single-col">' +
+      numberField(row,'carrierEquipCdCut','設備減少 CD 效果 I（%）') +
+      numberField(row,'carrierWeaponReload','武器／飛機填裝值 J') +
+      numberField(row,'carrierTechReload','科技裝填值 K') +
+      numberField(row,'carrierCatReload','貓咪裝填值 L') +
+      numberField(row,'carrierSkillReloadPct','角色技能裝填效果 M（%）') +
+      numberField(row,'carrierSkillCdCut','角色技能 CD 效果 N（%）') +
+      textField(row,'equipCode','裝備碼（記錄用）') +
+      '<label>裝備備註（記錄用）<textarea data-row="' + row.id + '" data-field="note">' + esc(row.note) + '</textarea></label>' +
+      numberField(row,'targetCD','目標 CD 時間 P（秒）') +
+    '</div>';
+    body += '<div class="outputs">' +
+      outputBox('實際 CD O（秒）','actualCD','main') +
+      outputBox('所需 Σ(數量×飛機CD) Q','requiredPlaneSum','','原表 Q') +
+      outputBox('所需加權平均飛機 CD（秒）','requiredAvgPlaneCD','','Q ÷ 飛機總數量') +
+      outputBox('達到目標所需的角色外裝填總量 R','requiredOutside','','J+K+L 合計需配到此值') +
+      outputBox('與目前角色外裝填差值','outsideDiff','warn','正數還差，負數可少配') +
+      outputBox('目前加權平均飛機 CD（秒）','avgPlaneCD') +
+      outputBox('有效裝填','effectiveReload','','(B+J+K+L)×(1+M%)') +
+      outputBox('目前角色外裝填','outside','','J+K+L') +
+    '</div>';
+  }
+
+  if(row.mode === 'enemy'){
+    body += '<div class="single-col">' +
+      numberField(row,'enemyInterval','固定間隔（秒）') +
+      '<label>起始時間（秒）<input type="number" step="any" inputmode="decimal" data-row="' + row.id + '" data-field="enemyStart" value="' + (row.enemyStart===null||row.enemyStart===undefined?'':esc(row.enemyStart)) + '" placeholder="預設等於間隔"></label>' +
+    '</div>' +
+    '<p class="hint">時間軸上每隔固定秒數標記一槓（例如間隔 20：20、40、60…），不參與公共 CD，也不會被推遲。</p>';
+  }
+  if(row.mode === 'general'){
+    body += '<div class="field-grid wide">' +
+      textField(row,'equipCode','裝備碼（記錄用）') +
+      '<label>裝備備註（記錄用）<textarea data-row="' + row.id + '" data-field="note">' + esc(row.note) + '</textarea></label>' +
+    '</div>';
+  }
+
+  const summary = row.mode === 'enemy'
+    ? '敵人 · 每 ' + fmt(calc.enemyInterval,2) + 's 一槓 · 起始 ' + fmt(calc.enemyStart,2) + 's'
+    : '實際 ' + fmt(calc.actualCD,4) + 's' +
+      (calc.target ? ' · 目標 ' + fmt(calc.target,2) + 's' : '') +
+      ' · ' + WEAPON_TYPES[publicGroup(row)].label;
+  return '<article class="panel row-card" data-card="' + row.id + '">' +
+    '<div class="row-head"><div class="row-title"><span class="position">' + (index+1) + '</span><div>' +
+      '<h3 data-row-title>' + esc(row.characterName || '未命名角色') + '</h3><small data-row-summary>' + esc(summary) + '</small>' +
+    '</div></div><div class="row-actions">' +
+      '<button type="button" class="small" data-action="up" data-row="' + row.id + '" aria-label="上移一列">↑</button>' +
+      '<button type="button" class="small" data-action="down" data-row="' + row.id + '" aria-label="下移一列">↓</button>' +
+      '<button type="button" class="small" data-action="duplicate" data-row="' + row.id + '">複製</button>' +
+      '<button type="button" class="small danger" data-action="delete" data-row="' + row.id + '">刪除</button>' +
+    '</div></div><div class="row-body">' + body + '</div></article>';
+}
+
+function renderRows(){
+  rowsEl.innerHTML = state.rows.map(rowHtml).join('');
+  updateOutputs();
+}
+function setOutput(card,key,text){
+  const el = card.querySelector('[data-output="' + key + '"]');
+  if(el) el.textContent = text;
+}
+function updateOutputs(){
+  state.rows.forEach(row=>{
+    const card = rowsEl.querySelector('[data-card="' + row.id + '"]');
+    if(!card) return;
+    const calc = calcRow(row);
+    const title = card.querySelector('[data-row-title]');
+    if(title) title.textContent = row.characterName || (row.mode === 'enemy' ? '未命名敵人' : '未命名角色');
+    const summary = card.querySelector('[data-row-summary]');
+    if(summary) summary.textContent = row.mode === 'enemy'
+      ? '敵人 · 每 ' + fmt(calc.enemyInterval,2) + 's 一槓 · 起始 ' + fmt(calc.enemyStart,2) + 's'
+      : '實際 ' + fmt(calc.actualCD,4) + 's' +
+        (calc.target ? ' · 目標 ' + fmt(calc.target,2) + 's' : '') + ' · ' + WEAPON_TYPES[publicGroup(row)].label;
+    setOutput(card,'actualCD',fmt(calc.actualCD,4));
+    setOutput(card,'requiredOutside',fmt(calc.requiredOutside,4));
+    setOutput(card,'outsideDiff',fmtSigned(calc.outsideDiff,4));
+    setOutput(card,'requiredWeaponCD',fmt(calc.requiredWeaponCD,4));
+    setOutput(card,'requiredPlaneSum',fmt(calc.requiredPlaneSum,4));
+    setOutput(card,'requiredAvgPlaneCD',fmt(calc.requiredAvgPlaneCD,4));
+    setOutput(card,'avgPlaneCD',fmt(calc.avgPlaneCD,4));
+    setOutput(card,'effectiveReload',fmt(calc.effectiveReload,2));
+    setOutput(card,'outside',fmt(calc.outside,2));
+  });
+}
+
+function rowHeight(){
+  const n = Math.max(1,state.rows.length);
+  return Math.max(38,Math.min(56,Math.floor(390/n)));
+}
+function renderTimeline(){
+  const sim = simulate();
+  const rh = rowHeight();
+  document.getElementById('timelineGrid').style.setProperty('--row-h',rh + 'px');
+  labelsEl.innerHTML = state.rows.map((row,i)=>{
+    const calc = sim.calcs[i];
+    const sub = row.mode === 'enemy'
+      ? '敵人 · 每' + fmt(calc.enemyInterval,2) + 's'
+      : fmt(calc.actualCD,2) + (calc.target ? '／目標' + fmt(calc.target,2) : '');
+    return '<div class="timeline-label"><strong>' + (i+1) + '. ' + esc(row.characterName || '未命名') + '</strong>' +
+      '<small>' + sub + '</small></div>';
+  }).join('');
+  const height = 54 + rh * state.rows.length;
+  canvas.style.height = height + 'px';
+  drawTimeline(sim,rh,height);
+  const v = state.settings.view;
+  viewReadout.textContent = fmt(v.start,1) + 's – ' + fmt(v.end,1) + 's';
+}
+function cssVar(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+function canvasLabel(ctx,text,x,y,color){
+  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  const w = ctx.measureText(text).width;
+  ctx.fillStyle = cssVar('--panel'); ctx.globalAlpha = .88;
+  ctx.fillRect(x-w/2-2,y-8,w+4,16);
+  ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.textAlign = 'center';
+  ctx.fillText(text,x,y);
+}
+function drawTimeline(sim,rh,height){
+  const boxWidth = canvas.parentElement.clientWidth || 800;
+  const dpr = Math.min(2,window.devicePixelRatio || 1);
+  canvas.width = Math.round(boxWidth * dpr);
+  canvas.height = Math.round(height * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,boxWidth,height);
+  const ink = cssVar('--ink'), muted = cssVar('--muted'), line = cssVar('--line');
+  const teal = cssVar('--teal'), red = cssVar('--red'), amber = cssVar('--amber'), navy = cssVar('--navy'), enemyCol = cssVar('--enemy'), origCol = cssVar('--orig');
+  const padL = 10, padR = 18, top = 30, bottom = 24;
+  const plotW = Math.max(50,boxWidth - padL - padR);
+  const view = state.settings.view;
+  const span = Math.max(0.5,view.end - view.start);
+  const x = t => padL + (t - view.start) / span * plotW;
+  const steps = [0.5,1,2,5,10,20,50];
+  const step = steps.find(s=>span/s <= 10) || 50;
+  ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textBaseline = 'middle';
+  const firstTick = Math.ceil(view.start/step)*step;
+  for(let t=firstTick;t<=view.end+0.0001;t+=step){
+    const px = x(t);
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(px,top-8); ctx.lineTo(px,height-bottom); ctx.stroke();
+    ctx.fillStyle = muted; ctx.textAlign = 'center';
+    ctx.fillText(fmt(t,step<1?1:0)+'s',px,14);
+  }
+  state.rows.forEach((row,i)=>{
+    const yTop = top + i*rh;
+    const y = yTop + rh/2;
+    ctx.strokeStyle = line;
+    ctx.beginPath(); ctx.moveTo(0,yTop+rh); ctx.lineTo(boxWidth,yTop+rh); ctx.stroke();
+    ctx.strokeStyle = line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(boxWidth-padR,y); ctx.stroke();
+    const calc = sim.calcs[i];
+    if(row.mode === 'enemy'){
+      const iv = calc.enemyInterval, st = calc.enemyStart;
+      if(iv === null || iv <= 0 || st === null){
+        ctx.fillStyle = muted; ctx.textAlign = 'left'; ctx.font = '12px sans-serif';
+        ctx.fillText('請填固定間隔',padL+4,y);
+        return;
+      }
+      const spacingPx = iv / span * plotW;
+      let guard = 0;
+      for(let t = st; t <= view.end + 0.0001 && guard < 1000; t += iv, guard++){
+        const px = x(t);
+        if(px < padL-20 || px > boxWidth-padR+20) continue;
+        ctx.strokeStyle = enemyCol; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px,yTop+5); ctx.lineTo(px,yTop+rh-5); ctx.stroke();
+        ctx.fillStyle = enemyCol;
+        ctx.beginPath();
+        ctx.moveTo(px,y-6); ctx.lineTo(px+5,y); ctx.lineTo(px,y+6); ctx.lineTo(px-5,y);
+        ctx.closePath(); ctx.fill();
+        if(spacingPx > 34) canvasLabel(ctx,fmt(t,2),px,yTop+10,enemyCol);
+      }
+      return;
+    }
+    if(calc.target && calc.target > 0){
+      for(let r=1;r<=state.settings.rounds;r++){
+        const t = calc.target*r, px = x(t);
+        if(px < padL-30 || px > boxWidth-padR+30) continue;
+        ctx.save();
+        ctx.strokeStyle = red; ctx.lineWidth = 2; ctx.setLineDash([5,4]);
+        ctx.beginPath(); ctx.moveTo(px,yTop+5); ctx.lineTo(px,yTop+rh-5); ctx.stroke();
+        ctx.restore();
+        if(span <= 90){
+          canvasLabel(ctx,'目標 '+fmt(t,2),px,yTop+rh-9,red);
+        }
+      }
+    }
+    let prevFire = 0;
+    sim.results[i].forEach(ev=>{
+      const readyX = x(ev.ready), fireX = x(ev.fire), prevX = x(prevFire);
+      if(fireX >= padL-40 && prevX <= boxWidth-padR+40){
+        ctx.strokeStyle = navy; ctx.globalAlpha = .28; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(Math.max(padL,prevX),y); ctx.lineTo(Math.min(boxWidth-padR,readyX),y); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if(ev.gcd > 0){
+        const lockEndX = x(ev.fire + ev.gcd);
+        const bandH = Math.max(10,Math.min(18,rh-16));
+        ctx.fillStyle = amber; ctx.globalAlpha = .30;
+        ctx.fillRect(Math.max(padL,fireX),y-bandH/2,Math.max(0,Math.min(boxWidth-padR,lockEndX)-Math.max(padL,fireX)),bandH);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = amber; ctx.globalAlpha = .65; ctx.lineWidth = 1;
+        ctx.strokeRect(Math.max(padL,fireX),y-bandH/2,Math.max(0,Math.min(boxWidth-padR,lockEndX)-Math.max(padL,fireX)),bandH);
+        ctx.globalAlpha = 1;
+      }
+      if(fireX >= padL-20 && fireX <= boxWidth-padR+20){
+        ctx.strokeStyle = teal; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(fireX,yTop+5); ctx.lineTo(fireX,yTop+rh-5); ctx.stroke();
+        ctx.fillStyle = teal;
+        ctx.beginPath(); ctx.arc(fireX,y,5,0,Math.PI*2); ctx.fill();
+        if(span <= 110){
+          const label = fmt(ev.fire,2) + (ev.delay>0.0001 ? ' (+'+fmt(ev.delay,2)+')' : '');
+          canvasLabel(ctx,label,fireX,yTop+10,ink);
+        }
+        if(ev.gcd > 0 && span <= 90){
+          const gcdText = '公共CD '+fmt(ev.gcd,1)+'s';
+          ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+          const gw = ctx.measureText(gcdText).width;
+          const gx = Math.min(x(ev.fire+ev.gcd)+5, boxWidth-padR-gw-4);
+          ctx.fillStyle = cssVar('--panel'); ctx.globalAlpha = .88;
+          ctx.fillRect(gx-2,y-8,gw+4,16);
+          ctx.globalAlpha = 1; ctx.fillStyle = amber; ctx.textAlign = 'left';
+          ctx.fillText(gcdText,gx,y);
+        }
+      }
+      prevFire = ev.fire;
+    });
+    // 第二趟畫原始 CD 菱形＋標籤，確保不被色帶、開炮點與下一輪裝填條蓋住
+    sim.results[i].forEach(ev=>{
+      const readyX = x(ev.ready);
+      if(ev.delay > 0.0001 && readyX >= padL && readyX <= boxWidth-padR){
+        // 原始 CD 時間點（未被公共 CD 推遲）：灰白空心菱形，與公共 CD 琥珀色帶區分；最後畫才不被色帶蓋住
+        const dr = 6.5;
+        ctx.fillStyle = cssVar('--panel'); ctx.strokeStyle = origCol; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(readyX,y-dr); ctx.lineTo(readyX+dr,y); ctx.lineTo(readyX,y+dr); ctx.lineTo(readyX-dr,y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        if(span <= 110){
+          const origText = '原始CD '+fmt(ev.ready,2);
+          ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+          const ow = ctx.measureText(origText).width;
+          // 標籤放菱形左側（裝填段上方通常有空位），放不下才改右側
+          let ox = readyX-dr-5-ow, align = 'left';
+          if(ox < padL){ ox = readyX+dr+5; }
+          if(ox+ow > boxWidth-padR){ ox = Math.max(padL,boxWidth-padR-ow); }
+          ctx.fillStyle = cssVar('--panel'); ctx.globalAlpha = .88;
+          ctx.fillRect(ox-2,y-8,ow+4,16);
+          ctx.globalAlpha = 1; ctx.fillStyle = origCol; ctx.textAlign = align;
+          ctx.fillText(origText,ox,y);
+        }
+      }
+    });
+    if(!sim.results[i].length){
+      ctx.fillStyle = muted; ctx.textAlign = 'left'; ctx.font = '12px sans-serif';
+      ctx.fillText('CD 無效或未填',padL+4,y);
+    }
+  });
+}
+function refresh(){ updateOutputs(); renderTimeline(); }
+function fitView(){
+  const sim = simulate();
+  let maxT = 30;
+  state.rows.forEach((row,i)=>{
+    const calc = sim.calcs[i];
+    if(calc.actualCD) maxT = Math.max(maxT,calc.actualCD*state.settings.rounds);
+    if(calc.target) maxT = Math.max(maxT,calc.target*state.settings.rounds);
+    if(row.mode === 'enemy' && calc.enemyInterval > 0 && calc.enemyStart !== null){
+      maxT = Math.max(maxT,calc.enemyStart + calc.enemyInterval*(state.settings.rounds-1));
+    }
+    sim.results[i].forEach(ev=>maxT=Math.max(maxT,ev.fire));
+  });
+  state.settings.view = {start:0,end:Math.ceil((maxT+2)/5)*5};
+  renderTimeline();
+  scheduleSaveState();
+}
+function zoomAt(factor, centerTime){
+  const v = state.settings.view;
+  const span = v.end-v.start;
+  const center = centerTime === undefined ? (v.start+v.end)/2 : centerTime;
+  const ratio = span ? (center-v.start)/span : .5;
+  const newSpan = Math.min(300,Math.max(2,span*factor));
+  v.start = center - newSpan*ratio;
+  v.end = v.start + newSpan;
+  if(v.start < -5){ v.end += (-5-v.start); v.start = -5; }
+  renderTimeline();
+  scheduleSaveState();
+}
+
+
+/* ===== 整份報告匯出（圖片 PNG／PDF，純本地、無外部套件） ===== */
+const REPORT_W = 1240, REPORT_MARGIN = 48;
+const RC = {ink:'#17242f',muted:'#5b6b78',line:'#cfd9e0',navy:'#174a68',red:'#b4232a',
+  amber:'#b96a00',teal:'#087f78',enemy:'#7c3aed',orig:'#5f6b76',soft:'#f5f8fa'};
+function reportWrap(ctx,text,maxW){
+  const lines = [];
+  String(text).split('\n').forEach(part=>{
+    let cur = '';
+    for(const ch of part){
+      if(ctx.measureText(cur+ch).width > maxW && cur){ lines.push(cur); cur = ch; }
+      else cur += ch;
+    }
+    lines.push(cur);
+  });
+  return lines;
+}
+function rowReportLines(row,calc){
+  const lines = [];
+  if(row.mode === 'enemy'){
+    const marks = [];
+    if(calc.enemyInterval > 0 && calc.enemyStart !== null){
+      for(let k=0;k<6;k++) marks.push(fmt(calc.enemyStart+calc.enemyInterval*k,2));
+    }
+    lines.push('類別：敵人（不參與公共 CD、不被推遲）');
+    lines.push('固定間隔：' + fmt(calc.enemyInterval,2) + 's · 起始時間：' + fmt(calc.enemyStart,2) + 's');
+    lines.push('時間點：' + (marks.length ? marks.join('、') + '…' : '—'));
+    return lines;
+  }
+  if(row.mode === 'carrier'){
+    lines.push('類別：航母空襲（公共 CD 0.5s） · 角色裝填 B：' + fmt(n0(row.characterReload),2));
+    for(let i=0;i<3;i++){
+      lines.push('飛機 ' + (i+1) + '：' + (row.planeNames[i] || '未命名') +
+        ' · 數量 ' + ['C','D','E'][i] + ' ' + fmt(n0(row.planeCounts[i]),2) +
+        ' · CD ' + ['F','G','H'][i] + ' ' + fmt(row.planeCDs[i],2) + 's');
+    }
+    lines.push('減 CD：設備 I ' + fmt(n0(row.carrierEquipCdCut),2) + '% · 技能 N ' + fmt(n0(row.carrierSkillCdCut),2) + '%');
+    lines.push('裝填：武器／飛機 J ' + fmt(n0(row.carrierWeaponReload),2) + ' · 科技 K ' + fmt(n0(row.carrierTechReload),2) +
+      ' · 貓 L ' + fmt(n0(row.carrierCatReload),2) + ' · 技能 M ' + fmt(n0(row.carrierSkillReloadPct),2) + '%');
+    lines.push('目標 CD P：' + fmt(calc.target,2) + 's');
+    lines.push('實際 CD O：' + fmt(calc.actualCD,4) + 's · 加權平均飛機 CD：' + fmt(calc.avgPlaneCD,4) +
+      's · 有效裝填：' + fmt(calc.effectiveReload,2) + ' · 目前角色外裝填：' + fmt(calc.outside,2));
+    lines.push('反推（固定飛機調裝填）所需角色外裝填 R：' + fmt(calc.requiredOutside,4) +
+      '（與目前差值 ' + fmtSigned(calc.outsideDiff,4) + '）');
+    lines.push('反推（固定裝填推飛機）所需 Σ(數量×飛機CD) Q：' + fmt(calc.requiredPlaneSum,4) +
+      ' · 所需加權平均飛機 CD ≤ ' + fmt(calc.requiredAvgPlaneCD,4) + 's');
+  } else {
+    const wt = WEAPON_TYPES[row.weaponType] || WEAPON_TYPES.none;
+    lines.push('類別：一般武器 · ' + wt.label + '（公共 CD ' + fmt(wt.gcd,1) + 's） · 角色裝填 B：' + fmt(n0(row.characterReload),2));
+    lines.push('武器：' + (row.weaponName || '未命名') + ' · 武器 CD C：' + fmt(row.weaponCD,2) + 's');
+    lines.push('減 CD：設備 D ' + fmt(n0(row.equipCdCut),2) + '% · 角色 E ' + fmt(n0(row.charCdCut),2) + '%');
+    lines.push('裝填：武器 F ' + fmt(n0(row.weaponReload),2) + ' · 科技 G ' + fmt(n0(row.techReload),2) +
+      ' · 貓 H ' + fmt(n0(row.catReload),2) +
+      ' · 技能 I ' + fmt(n0(row.skillReloadPct),2) + '%');
+    lines.push('目標 CD K：' + fmt(calc.target,2) + 's');
+    lines.push('實際 CD J：' + fmt(calc.actualCD,4) + 's · 有效裝填：' + fmt(calc.effectiveReload,2) +
+      ' · 目前角色外裝填：' + fmt(calc.outside,2));
+    lines.push('反推（固定武器調裝填）所需角色外裝填 L：' + fmt(calc.requiredOutside,4) +
+      '（與目前差值 ' + fmtSigned(calc.outsideDiff,4) + '）');
+    lines.push('反推（固定裝填推武器）所需武器 CD M ≤ ' + fmt(calc.requiredWeaponCD,4) + 's');
+  }
+  if(row.equipCode) lines.push('裝備碼：' + row.equipCode);
+  if(row.note) lines.push('備註：' + row.note);
+  return lines;
+}
+function drawReportTimeline(ctx,x,y,w,sim){
+  const rounds = state.settings.rounds;
+  ctx.fillStyle = RC.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = '700 26px "Noto Sans TC","PingFang TC",sans-serif';
+  ctx.fillText('時間軸（' + rounds + ' 輪）',x,y+18);
+  ctx.font = '18px "Noto Sans TC","PingFang TC",sans-serif'; ctx.fillStyle = RC.muted;
+  ctx.fillText('青綠＝實際開炮／起飛　紅虛線＝目標 CD　琥珀色帶＝公共 CD 鎖定（開炮者後方）　灰菱形＝原始 CD（未被推遲）　紫＝敵人',x,y+48);
+  let maxT = 30;
+  state.rows.forEach((row,i)=>{
+    const calc = sim.calcs[i];
+    if(calc.actualCD) maxT = Math.max(maxT,calc.actualCD*rounds);
+    if(calc.target) maxT = Math.max(maxT,calc.target*rounds);
+    if(row.mode === 'enemy' && calc.enemyInterval > 0 && calc.enemyStart !== null)
+      maxT = Math.max(maxT,calc.enemyStart+calc.enemyInterval*(rounds-1));
+    sim.results[i].forEach(ev=>{ maxT = Math.max(maxT,ev.fire+ev.gcd); });
+  });
+  maxT = Math.ceil((maxT+2)/5)*5;
+  const labelW = 200, plotX = x+labelW, plotW = w-labelW-16, top = y+84, rh = 46;
+  const px = t => plotX + t/maxT*plotW;
+  const steps = [1,2,5,10,20,50];
+  const step = steps.find(v=>maxT/v <= 12) || 50;
+  ctx.font = '16px ui-monospace,Menlo,Consolas,monospace';
+  for(let t=0;t<=maxT+0.0001;t+=step){
+    ctx.strokeStyle = RC.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(px(t),top-10); ctx.lineTo(px(t),top+rh*state.rows.length); ctx.stroke();
+    ctx.fillStyle = RC.muted; ctx.textAlign = 'center';
+    ctx.fillText(fmt(t,0)+'s',px(t),top-22);
+  }
+  state.rows.forEach((row,i)=>{
+    const calc = sim.calcs[i], yTop = top+i*rh, cy = yTop+rh/2;
+    ctx.strokeStyle = RC.line;
+    ctx.beginPath(); ctx.moveTo(x,yTop+rh); ctx.lineTo(x+w,yTop+rh); ctx.stroke();
+    ctx.fillStyle = RC.ink; ctx.textAlign = 'left';
+    ctx.font = '700 19px "Noto Sans TC","PingFang TC",sans-serif';
+    ctx.fillText((i+1)+'. '+(row.characterName || '未命名'),x+2,cy-11);
+    ctx.font = '16px ui-monospace,Menlo,Consolas,monospace'; ctx.fillStyle = RC.muted;
+    ctx.fillText(row.mode === 'enemy' ? '敵人 · 每'+fmt(calc.enemyInterval,2)+'s'
+      : fmt(calc.actualCD,2)+(calc.target ? '／目標'+fmt(calc.target,2) : ''),x+2,cy+13);
+    ctx.strokeStyle = RC.line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(plotX,cy); ctx.lineTo(plotX+plotW,cy); ctx.stroke();
+    if(row.mode === 'enemy'){
+      if(calc.enemyInterval > 0 && calc.enemyStart !== null){
+        for(let t=calc.enemyStart,guard=0;t<=maxT+0.0001&&guard<500;t+=calc.enemyInterval,guard++){
+          ctx.strokeStyle = RC.enemy; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(px(t),yTop+6); ctx.lineTo(px(t),yTop+rh-6); ctx.stroke();
+          ctx.fillStyle = RC.enemy; ctx.textAlign = 'center';
+          ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
+          ctx.fillText(fmt(t,2),px(t),yTop+11);
+        }
+      }
+      return;
+    }
+    if(calc.target && calc.target > 0){
+      for(let r=1;r<=rounds;r++){
+        const t = calc.target*r;
+        ctx.save(); ctx.strokeStyle = RC.red; ctx.lineWidth = 2; ctx.setLineDash([5,4]);
+        ctx.beginPath(); ctx.moveTo(px(t),yTop+6); ctx.lineTo(px(t),yTop+rh-6); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = RC.red; ctx.textAlign = 'center';
+        ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
+        ctx.fillText('目標 '+fmt(t,2),px(t),yTop+rh-10);
+      }
+    }
+    sim.results[i].forEach(ev=>{
+      if(ev.gcd > 0){
+        ctx.fillStyle = RC.amber; ctx.globalAlpha = .30;
+        ctx.fillRect(px(ev.fire),cy-8,Math.max(2,px(ev.fire+ev.gcd)-px(ev.fire)),16);
+        ctx.globalAlpha = 1;
+      }
+      if(ev.delay > 0.0001){
+        // 原始 CD 時間點（未被公共 CD 推遲）：灰色空心菱形＋標籤
+        const rx = px(ev.ready), dr = 7;
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = RC.orig; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rx,cy-dr); ctx.lineTo(rx+dr,cy); ctx.lineTo(rx,cy+dr); ctx.lineTo(rx-dr,cy);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        const origText = '原始CD '+fmt(ev.ready,2);
+        ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
+        const ow = ctx.measureText(origText).width;
+        let ox = rx-dr-6-ow;
+        if(ox < plotX) ox = rx+dr+6;
+        ctx.fillStyle = '#fff'; ctx.globalAlpha = .88;
+        ctx.fillRect(ox-2,cy-9,ow+4,18);
+        ctx.globalAlpha = 1; ctx.fillStyle = RC.orig; ctx.textAlign = 'left';
+        ctx.fillText(origText,ox,cy);
+      }
+      ctx.strokeStyle = RC.teal; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px(ev.fire),yTop+6); ctx.lineTo(px(ev.fire),yTop+rh-6); ctx.stroke();
+      ctx.fillStyle = RC.teal;
+      ctx.beginPath(); ctx.arc(px(ev.fire),cy,5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = RC.ink; ctx.textAlign = 'center';
+      ctx.font = '15px ui-monospace,Menlo,Consolas,monospace';
+      ctx.fillText(fmt(ev.fire,2)+(ev.delay>0.0001 ? ' (+'+fmt(ev.delay,2)+')' : ''),px(ev.fire),yTop+11);
+    });
+  });
+}
+function reportBlocks(){
+  const sim = simulate();
+  const contentW = REPORT_W - REPORT_MARGIN*2;
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = '20px "Noto Sans TC","PingFang TC",sans-serif';
+  const blocks = [];
+  const now = new Date();
+  const stamp = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')+
+    ' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  blocks.push({h:104,draw:(ctx,x,y,w)=>{
+    ctx.fillStyle = RC.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '800 36px "Noto Sans TC","PingFang TC",sans-serif';
+    ctx.fillText('碧藍航線調速計算機報告',x,y+26);
+    ctx.font = '19px "Noto Sans TC","PingFang TC",sans-serif'; ctx.fillStyle = RC.muted;
+    ctx.fillText('匯出時間：'+stamp+'　·　共 '+state.rows.length+' 列　·　時間軸 '+state.settings.rounds+
+      ' 輪　·　公共 CD：跨射 1.0s、魚雷 0.5s、空襲 0.5s；前搖不計',x,y+66);
+    ctx.strokeStyle = RC.navy; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x,y+92); ctx.lineTo(x+w,y+92); ctx.stroke();
+  }});
+  blocks.push({h:96+46*state.rows.length,draw:(ctx,x,y,w)=>drawReportTimeline(ctx,x,y,w,sim)});
+  state.rows.forEach((row,i)=>{
+    const calc = sim.calcs[i];
+    const wrapped = [];
+    rowReportLines(row,calc).forEach(line=>{ reportWrap(measure,line,contentW-36).forEach(l=>wrapped.push(l)); });
+    const title = (i+1)+'. '+(row.characterName || (row.mode==='enemy' ? '未命名敵人' : '未命名角色'))+
+      (row.mode==='enemy' ? '（敵人）' : row.mode==='carrier' ? '（航母）' : '（一般武器）');
+    blocks.push({h:52+wrapped.length*30+16,draw:(ctx,x,y,w)=>{
+      ctx.fillStyle = RC.soft; ctx.strokeStyle = RC.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(x,y,w,52+wrapped.length*30+16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = row.mode==='enemy' ? RC.enemy : RC.navy;
+      ctx.fillRect(x,y,6,52+wrapped.length*30+16);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '800 25px "Noto Sans TC","PingFang TC",sans-serif'; ctx.fillStyle = RC.ink;
+      ctx.fillText(title,x+18,y+28);
+      ctx.font = '20px "Noto Sans TC","PingFang TC",sans-serif'; ctx.fillStyle = RC.ink;
+      wrapped.forEach((line,k)=>ctx.fillText(line,x+18,y+66+k*30));
+    }});
+  });
+  return blocks;
+}
+function exportReportPng(){
+  const restore = setExportBusy('exportPng','產生圖片中…');
+  showStatus('正在產生報告圖片…');
+  setTimeout(()=>{ // 先讓按鈕狀態畫出來，再做繪圖重活
+    try{
+      const blocks = reportBlocks();
+      const gap = 22;
+      const totalH = REPORT_MARGIN*2 + blocks.reduce((s,b)=>s+b.h,0) + gap*(blocks.length-1);
+      if(totalH > 16000){ restore(); showStatus('報告太長，圖片會超過瀏覽器上限，請改用匯出 PDF。',5200); return; }
+      const c = document.createElement('canvas');
+      c.width = REPORT_W; c.height = totalH;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
+      let y = REPORT_MARGIN;
+      blocks.forEach(b=>{ b.draw(ctx,REPORT_MARGIN,y,REPORT_W-REPORT_MARGIN*2); y += b.h+gap; });
+      c.toBlob(blob=>{
+        restore();
+        if(!blob){ showStatus('圖片匯出失敗，請改用匯出 PDF。',5200); return; }
+        presentExport(blob,'碧藍航線調速報告.png',
+          {hint:'整份報告圖片已產生。長按下方預覽圖可儲存到相簿（桌面瀏覽器可右鍵儲存圖片），或按「分享／儲存檔案」。'});
+      },'image/png');
+    }catch(err){
+      restore();
+      showStatus('圖片匯出失敗：' + (err && err.message ? err.message : err),5200);
+    }
+  },30);
+}
+function buildPdfFromJpegs(pages){
+  // pages: [{bytes:Uint8Array,width,height}]，每頁一張滿版 JPEG（A4）
+  const enc = new TextEncoder();
+  const parts = []; let length = 0;
+  const push = data=>{ const b = typeof data === 'string' ? enc.encode(data) : data; parts.push(b); length += b.length; };
+  const offsets = {};
+  push('%PDF-1.4\n');
+  const pageObj = i=>3+i*3, contentObj = i=>4+i*3, imageObj = i=>5+i*3;
+  offsets[1] = length; push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offsets[2] = length;
+  push('2 0 obj\n<< /Type /Pages /Kids ['+pages.map((_,i)=>pageObj(i)+' 0 R').join(' ')+'] /Count '+pages.length+' >>\nendobj\n');
+  pages.forEach((pg,i)=>{
+    offsets[pageObj(i)] = length;
+    push(pageObj(i)+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '+
+      '/Resources << /XObject << /Im'+i+' '+imageObj(i)+' 0 R >> >> /Contents '+contentObj(i)+' 0 R >>\nendobj\n');
+    const content = 'q 595.28 0 0 841.89 0 0 cm /Im'+i+' Do Q\n';
+    offsets[contentObj(i)] = length;
+    push(contentObj(i)+' 0 obj\n<< /Length '+content.length+' >>\nstream\n'+content+'endstream\nendobj\n');
+    offsets[imageObj(i)] = length;
+    push(imageObj(i)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+pg.width+' /Height '+pg.height+
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+pg.bytes.length+' >>\nstream\n');
+    push(pg.bytes);
+    push('\nendstream\nendobj\n');
+  });
+  const xrefAt = length;
+  const count = 3+pages.length*3;
+  let xref = 'xref\n0 '+count+'\n0000000000 65535 f \n';
+  for(let n=1;n<count;n++) xref += String(offsets[n]).padStart(10,'0')+' 00000 n \n';
+  push(xref);
+  push('trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+xrefAt+'\n%%EOF\n');
+  const out = new Uint8Array(length);
+  let pos = 0;
+  parts.forEach(b=>{ out.set(b,pos); pos += b.length; });
+  return out;
+}
+function exportReportPdf(){
+  const restore = setExportBusy('exportPdf','產生 PDF 中…');
+  showStatus('正在產生報告 PDF…');
+  setTimeout(()=>{ // 先讓按鈕狀態畫出來，再做繪圖重活
+    try{ buildReportPdf(); }
+    catch(err){ showStatus('PDF 匯出失敗：' + (err && err.message ? err.message : err),5200); }
+    restore();
+  },30);
+}
+function buildReportPdf(){
+  const blocks = reportBlocks();
+  const pageH = 1754, gap = 22;
+  const placements = [];
+  let page = [], y = REPORT_MARGIN;
+  blocks.forEach(b=>{
+    if(y+b.h > pageH-REPORT_MARGIN && page.length){ placements.push(page); page = []; y = REPORT_MARGIN; }
+    page.push({block:b,y:y}); y += b.h+gap;
+  });
+  if(page.length) placements.push(page);
+  const pages = placements.map((items,pi)=>{
+    const c = document.createElement('canvas');
+    c.width = REPORT_W; c.height = pageH;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
+    items.forEach(it=>it.block.draw(ctx,REPORT_MARGIN,it.y,REPORT_W-REPORT_MARGIN*2));
+    ctx.fillStyle = RC.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '17px "Noto Sans TC","PingFang TC",sans-serif';
+    ctx.fillText('碧藍航線調速計算機報告 · 第 '+(pi+1)+' / '+placements.length+' 頁',REPORT_W/2,pageH-26);
+    const dataUrl = c.toDataURL('image/jpeg',0.92);
+    const bin = atob(dataUrl.split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for(let k=0;k<bin.length;k++) bytes[k] = bin.charCodeAt(k);
+    return {bytes:bytes,width:c.width,height:c.height,preview:pi===0 ? dataUrl : null};
+  });
+  const pdf = buildPdfFromJpegs(pages);
+  presentExport(new Blob([pdf],{type:'application/pdf'}),'碧藍航線調速報告.pdf',
+    {previewUrl:pages.length ? pages[0].preview : null,
+     hint:'整份報告 PDF 已產生（共 '+pages.length+' 頁，下方為第一頁預覽）。請按「分享／儲存檔案」存到檔案 App。'});
+}
+
+function findRow(id){ return state.rows.find(r=>r.id===id); }
+rowsEl.addEventListener('input',e=>{
+  const el = e.target;
+  if(el.dataset.pickerInput !== undefined){ renderPickerResults(el); return; }
+  const row = findRow(el.dataset.row);
+  if(!row) return;
+  if(el.dataset.field){
+    const f = el.dataset.field;
+    if(el.type === 'number') row[f] = el.value === '' ? null : num(el.value);
+    else row[f] = el.value;
+    refresh();
+  } else if(el.dataset.planeCount !== undefined){
+    row.planeCounts[Number(el.dataset.planeCount)] = el.value === '' ? 0 : n0(el.value);
+    refresh();
+  } else if(el.dataset.planeCd !== undefined){
+    row.planeCDs[Number(el.dataset.planeCd)] = el.value === '' ? null : num(el.value);
+    refresh();
+  } else if(el.dataset.planeName !== undefined){
+    row.planeNames[Number(el.dataset.planeName)] = el.value;
+  }
+  scheduleSaveState();
+});
+rowsEl.addEventListener('change',e=>{
+  const el = e.target;
+  const row = findRow(el.dataset.row);
+  if(!row || !el.dataset.select) return;
+  const kind = el.dataset.select;
+  if(kind === 'mode'){
+    row.mode = el.value;
+    if(row.mode === 'carrier') row.weaponType = 'airstrike';
+    renderRows(); renderTimeline();
+  } else if(kind === 'weaponType'){
+    row.weaponType = el.value;
+    refresh();
+  }
+  scheduleSaveState();
+});
+function applyDbPick(kind,row,index,planeIdx){
+  if(kind === 'character'){
+    const c = state.db.characters[index];
+    if(!c) return;
+    row.characterName = c.name;
+    row.characterReload = c.reload;
+    if(c.planeCounts && c.planeCounts.some(v=>v>0)){
+      row.planeCounts = c.planeCounts.slice();
+      if(row.mode !== 'carrier'){ row.mode = 'carrier'; row.weaponType = 'airstrike'; }
+    }
+    renderRows(); renderTimeline();
+    showStatus('已帶入角色：' + c.name + '（' + dbItemSub('character',c) + '），仍可手改。');
+  } else if(kind === 'weapon'){
+    const w = state.db.weapons[index];
+    if(!w) return;
+    row.weaponName = w.name;
+    if(w.cd !== null){ row.weaponCD = w.cd; row.weaponType = w.weaponType; }
+    if(w.reload) row.weaponReload = w.reload;
+    renderRows(); renderTimeline();
+    showStatus('已帶入' + (w.cd === null ? '設備' : '武器') + '：' + w.name + '（' + dbItemSub('weapon',w) + '）' +
+      (w.cd !== null && !w.reload ? '；武器本身無裝填屬性，F 保留手填值。' : '，仍可手改。'));
+  } else if(kind === 'plane'){
+    const p = state.db.planes[index];
+    if(!p) return;
+    row.planeNames[planeIdx] = p.name;
+    row.planeCDs[planeIdx] = p.cd;
+    let reloadSum = 0;
+    row.planeNames.forEach(name=>{
+      const found = state.db.planes.find(x=>x.name===name);
+      if(found) reloadSum += n0(found.reload);
+    });
+    if(reloadSum > 0) row.carrierWeaponReload = reloadSum;
+    renderRows(); renderTimeline();
+    showStatus('已帶入飛機：' + p.name + '（' + dbItemSub('plane',p) + '），仍可手改。');
+  }
+  scheduleSaveState();
+}
+rowsEl.addEventListener('focusin',e=>{
+  if(e.target.dataset && e.target.dataset.pickerInput !== undefined){
+    hidePickerResults();
+    renderPickerResults(e.target);
+  }
+});
+rowsEl.addEventListener('keydown',e=>{
+  const el = e.target;
+  if(!el.dataset || el.dataset.pickerInput === undefined) return;
+  if(e.key === 'Escape'){ hidePickerResults(); el.blur(); }
+  else if(e.key === 'Enter'){
+    e.preventDefault();
+    const first = el.parentElement.querySelector('[data-picker-pick]');
+    if(first) first.click();
+  }
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.picker')) hidePickerResults();
+});
+rowsEl.addEventListener('click',e=>{
+  const pick = e.target.closest('[data-picker-pick]');
+  if(pick){
+    const row = findRow(pick.dataset.row);
+    if(row) applyDbPick(pick.dataset.pickerKind,row,Number(pick.dataset.index),
+      pick.dataset.plane === undefined ? null : Number(pick.dataset.plane));
+    return;
+  }
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const idx = state.rows.findIndex(r=>r.id===btn.dataset.row);
+  if(idx < 0) return;
+  const action = btn.dataset.action;
+  if(action === 'delete'){
+    if(state.rows.length <= 1){ showStatus('至少保留一列。'); return; }
+    state.rows.splice(idx,1);
+  } else if(action === 'duplicate'){
+    const copy = clone(state.rows[idx]); copy.id = uid();
+    state.rows.splice(idx+1,0,copy);
+  } else if(action === 'up' && idx > 0){
+    const tmp = state.rows[idx-1]; state.rows[idx-1] = state.rows[idx]; state.rows[idx] = tmp;
+  } else if(action === 'down' && idx < state.rows.length-1){
+    const tmp = state.rows[idx+1]; state.rows[idx+1] = state.rows[idx]; state.rows[idx] = tmp;
+  } else return;
+  renderRows(); renderTimeline();
+  scheduleSaveState();
+});
+
+document.getElementById('addGeneral').addEventListener('click',()=>{
+  state.rows.push(blankRow('general')); renderRows(); renderTimeline(); scheduleSaveState();
+});
+document.getElementById('addCarrier').addEventListener('click',()=>{
+  state.rows.push(blankRow('carrier')); renderRows(); renderTimeline(); scheduleSaveState();
+});
+document.getElementById('addEnemy').addEventListener('click',()=>{
+  const r = blankRow('enemy'); r.characterName = '敵人';
+  state.rows.push(r); renderRows(); renderTimeline(); scheduleSaveState();
+});
+document.getElementById('roundsSelect').addEventListener('change',e=>{
+  state.settings.rounds = Number(e.target.value); renderTimeline();
+  scheduleSaveState();
+});
+document.getElementById('zoomIn').addEventListener('click',()=>zoomAt(.72));
+document.getElementById('zoomOut').addEventListener('click',()=>zoomAt(1.38));
+document.getElementById('fitView').addEventListener('click',fitView);
+document.getElementById('toggleTimeline').addEventListener('click',()=>{
+  timelineCollapsed = !timelineCollapsed;
+  state.settings.timelineCollapsed = timelineCollapsed;
+  applyTimelineCollapsedUI();
+  scheduleSaveState();
+  if(!timelineCollapsed) renderTimeline();
+});
+
+const pointers = new Map();
+let pinchStart = null;
+function canvasTime(clientX){
+  const rect = canvas.getBoundingClientRect();
+  const padL = 10, padR = 18;
+  const ratio = (clientX-rect.left-padL)/Math.max(1,rect.width-padL-padR);
+  const v = state.settings.view;
+  return v.start + ratio*(v.end-v.start);
+}
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zoomAt(e.deltaY < 0 ? .86 : 1.16, canvasTime(e.clientX));
+},{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size === 2){
+    const pts = Array.from(pointers.values());
+    pinchStart = {dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),view:clone(state.settings.view),
+      center:canvasTime((pts[0].x+pts[1].x)/2)};
+  }
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size === 2 && pinchStart){
+    const pts = Array.from(pointers.values());
+    const dist = Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(dist > 0 && pinchStart.dist > 0){
+      state.settings.view = clone(pinchStart.view);
+      zoomAt(pinchStart.dist/dist,pinchStart.center);
+    }
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const span = state.settings.view.end-state.settings.view.start;
+  const dt = -(e.clientX-prev.x)/Math.max(1,rect.width-28)*span;
+  state.settings.view.start += dt;
+  state.settings.view.end += dt;
+  if(state.settings.view.start < -5){
+    state.settings.view.end += (-5-state.settings.view.start);
+    state.settings.view.start = -5;
+  }
+  renderTimeline();
+  scheduleSaveState();
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size < 2) pinchStart = null;
+}
+canvas.addEventListener('pointerup',endPointer);
+canvas.addEventListener('pointercancel',endPointer);
+if(window.ResizeObserver){
+  let lastW = 0;
+  new ResizeObserver(()=>{
+    const w = canvas.parentElement.clientWidth;
+    if(Math.abs(w-lastW) > 2){ lastW = w; renderTimeline(); }
+  }).observe(canvas.parentElement);
+}
+window.addEventListener('resize',()=>renderTimeline());
+
+const dbOverlay = document.getElementById('dbOverlay');
+const DB_LIST_LIMIT = 50;
+function renderDbList(kind){
+  const map = {characters:['character','dbCharacters','dbNoteCharacters','dbSearchCharacters'],
+               weapons:['weapon','dbWeapons','dbNoteWeapons','dbSearchWeapons'],
+               planes:['plane','dbPlanes','dbNotePlanes','dbSearchPlanes']}[kind];
+  const searchEl = document.getElementById(map[3]);
+  const found = dbSearch(map[0],searchEl ? searchEl.value : '',DB_LIST_LIMIT);
+  document.getElementById(map[2]).textContent = found.total
+    ? '共 ' + found.total + ' 筆' + (found.total > found.results.length ? '，僅顯示前 ' + found.results.length + ' 筆，輸入關鍵字縮小範圍。' : '。')
+    : '找不到符合的項目。';
+  document.getElementById(map[1]).innerHTML = found.results.map(r =>
+    '<div class="db-item"><div><strong>' + esc(r.item.name) + '</strong><small>' + esc(dbItemSub(map[0],r.item)) + '</small></div>' +
+    '<button type="button" data-db-delete="' + kind + '" data-index="' + r.index + '" aria-label="刪除 ' + esc(r.item.name) + '">刪除</button></div>'
+  ).join('') || '<span class="hint">尚無資料</span>';
+}
+function renderDb(){
+  document.getElementById('dbSummary').textContent =
+    '目前資料庫：角色 ' + state.db.characters.length + ' 筆、武器 ' + state.db.weapons.length +
+    ' 筆、飛機 ' + state.db.planes.length + ' 筆；欄位列 ' + state.rows.length + ' 列。';
+  const meta = state.dbMeta || {};
+  document.getElementById('dbBasis').textContent =
+    (meta.source ? '來源：' + meta.source + (meta.date ? '（' + meta.date + ' 抓取）' : '') + '。' : '匯入的資料包未註明來源與基準。') +
+    (meta.characterBasis ? meta.characterBasis + '。' : '') +
+    (meta.equipmentBasis ? meta.equipmentBasis + '。' : '') +
+    (meta.note || '');
+  renderDbList('characters'); renderDbList('weapons'); renderDbList('planes');
+}
+['Characters','Weapons','Planes'].forEach(suffix=>{
+  document.getElementById('dbSearch' + suffix).addEventListener('input',()=>{
+    renderDbList(suffix.toLowerCase());
+  });
+});
+document.getElementById('openDb').addEventListener('click',()=>{
+  renderDb(); dbOverlay.classList.add('open');
+});
+document.getElementById('closeDb').addEventListener('click',()=>dbOverlay.classList.remove('open'));
+dbOverlay.addEventListener('click',e=>{ if(e.target === dbOverlay) dbOverlay.classList.remove('open'); });
+dbOverlay.addEventListener('click',e=>{
+  const btn = e.target.closest('[data-db-delete]');
+  if(!btn) return;
+  state.db[btn.dataset.dbDelete].splice(Number(btn.dataset.index),1);
+  saveDbToStorage();
+  renderDb(); renderRows(); renderTimeline();
+});
+
+function applyImported(raw, sourceLabel){
+  const incomingDbRaw = raw && (raw.db || raw.database || raw);
+  const incomingDb = sanitizeDb(incomingDbRaw);
+  const hasDb = incomingDb.characters.length || incomingDb.weapons.length || incomingDb.planes.length;
+  if(!hasDb && !(raw && Array.isArray(raw.rows))) throw new Error('JSON 裡找不到 db 或 rows。');
+  if(hasDb) state.db = incomingDb;
+  if(raw && raw.dbMeta && typeof raw.dbMeta === 'object') state.dbMeta = raw.dbMeta;
+  if(hasDb) saveDbToStorage();
+  if(raw && Array.isArray(raw.rows) && raw.rows.length) state.rows = raw.rows.map(sanitizeRow);
+  if(raw && raw.settings){
+    if(raw.settings.rounds) state.settings.rounds = Math.min(6,Math.max(1,Math.round(n0(raw.settings.rounds)||3)));
+    if(raw.settings.view) state.settings.view = {start:num(raw.settings.view.start,0),end:num(raw.settings.view.end,66)};
+    if(raw.settings.timelineCollapsed !== undefined){
+      state.settings.timelineCollapsed = raw.settings.timelineCollapsed === true;
+      timelineCollapsed = state.settings.timelineCollapsed;
+      applyTimelineCollapsedUI();
+    }
+  }
+  if(raw && ((Array.isArray(raw.rows) && raw.rows.length) || raw.settings)) scheduleSaveState();
+  document.getElementById('roundsSelect').value = String(state.settings.rounds);
+  renderDb(); renderRows(); renderTimeline();
+  showStatus(sourceLabel + '完成：角色 ' + state.db.characters.length + '、武器 ' + state.db.weapons.length + '、飛機 ' + state.db.planes.length + '。');
+}
+const importFile = document.getElementById('importJsonFile');
+document.getElementById('importJsonBtn').addEventListener('click',()=>importFile.click());
+importFile.addEventListener('change',async()=>{
+  const file = importFile.files && importFile.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    applyImported(JSON.parse(text),'匯入');
+  }catch(err){ showStatus('匯入失敗：' + err.message); }
+  importFile.value = '';
+});
+document.getElementById('fetchJsonBtn').addEventListener('click',async()=>{
+  const url = document.getElementById('fetchUrl').value.trim();
+  if(!/^https?:\/\//i.test(url)){ showStatus('請先填 http 或 https 開頭的 JSON 網址。'); return; }
+  try{
+    showStatus('正在抓取 JSON…');
+    const res = await fetch(url,{headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    applyImported(await res.json(),'網址更新');
+  }catch(err){ showStatus('抓取失敗：' + err.message + '（可能是 CORS 或網址內容不是 JSON）'); }
+});
+/* ===== 匯出呈現：自動下載可能被 App webview／iframe 擋下，
+   一律同時開預覽浮層，只留「分享／儲存檔案」按鈕與預覽圖
+   （圖片可長按／右鍵儲存），不靜默無反應 ===== */
+const exportOverlay = document.getElementById('exportOverlay');
+let exportObjectUrl = null, exportBlob = null, exportFilename = '';
+function setExportBusy(id,label){
+  const btn = document.getElementById(id);
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = label;
+  return ()=>{ btn.disabled = false; btn.textContent = orig; };
+}
+function canShareFile(blob, filename){
+  try{
+    if(!navigator.share || !navigator.canShare) return false;
+    return navigator.canShare({files:[new File([blob],filename,{type:blob.type || 'application/octet-stream'})]});
+  }catch(e){ return false; }
+}
+function presentExport(blob, filename, opts){
+  opts = opts || {};
+  if(exportObjectUrl) URL.revokeObjectURL(exportObjectUrl);
+  exportBlob = blob; exportFilename = filename;
+  exportObjectUrl = URL.createObjectURL(blob);
+  document.getElementById('exportTitle').textContent = '匯出完成：' + filename;
+  document.getElementById('exportHint').textContent =
+    opts.hint || '檔案已產生。若沒有自動下載，請用下方按鈕儲存。';
+  const box = document.getElementById('exportPreviewBox');
+  const img = document.getElementById('exportPreviewImg');
+  const preview = opts.previewUrl || (blob.type.indexOf('image/') === 0 ? exportObjectUrl : null);
+  if(preview){ img.src = preview; box.classList.remove('hidden'); }
+  else { img.removeAttribute('src'); box.classList.add('hidden'); }
+  // 只保留「分享／儲存檔案」：環境不支援 navigator.share 時，
+  // 點擊按鈕會提示改用預覽圖長按／右鍵儲存，不再提供開啟／下載按鈕。
+  exportOverlay.classList.add('open');
+  // 先嘗試自動下載（桌面瀏覽器／離線檔維持原本行為）；被擋下時浮層仍可儲存
+  try{
+    const a = document.createElement('a');
+    a.href = exportObjectUrl; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){ /* 浮層備援路徑仍在 */ }
+  showStatus('已產生，請在浮層儲存。',5200);
+}
+document.getElementById('closeExport').addEventListener('click',()=>exportOverlay.classList.remove('open'));
+exportOverlay.addEventListener('click',e=>{
+  if(e.target === exportOverlay) exportOverlay.classList.remove('open');
+});
+document.getElementById('exportShareBtn').addEventListener('click',async()=>{
+  if(!exportBlob) return;
+  if(!canShareFile(exportBlob,exportFilename)){
+    showStatus('此環境不支援分享，請長按上方預覽圖儲存到相簿（桌面瀏覽器可右鍵儲存圖片）。',5200);
+    return;
+  }
+  try{
+    const file = new File([exportBlob],exportFilename,{type:exportBlob.type || 'application/octet-stream'});
+    await navigator.share({files:[file],title:exportFilename});
+    showStatus('已分享／儲存。');
+  }catch(err){
+    if(err && err.name === 'AbortError') return; // 使用者自己取消
+    showStatus('分享失敗：' + (err && err.message ? err.message : err) + '，請改長按上方預覽圖儲存（桌面瀏覽器可右鍵儲存圖片）。',5200);
+  }
+});
+document.getElementById('exportJsonBtn').addEventListener('click',()=>{
+  const payload = {db:state.db,dbMeta:state.dbMeta,rows:state.rows,settings:state.settings,exportedAt:new Date().toISOString()};
+  presentExport(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),'azur-lane-cd-db.json',
+    {hint:'JSON 資料包已產生。請按「分享／儲存檔案」儲存。'});
+});
+function downloadOfflineHtml(){
+  if(saveStateTimer) writeSavedState();
+  dbOverlay.classList.remove('open');
+  exportOverlay.classList.remove('open');
+  // 序列化前清掉匯出浮層的 blob 連結，避免把失效網址封進離線檔
+  const img = document.getElementById('exportPreviewImg');
+  const prevSrc = img.getAttribute('src');
+  img.removeAttribute('src');
+  document.getElementById('exportPreviewBox').classList.add('hidden');
+  const stateJson = JSON.stringify(state).replace(/</g,'\\u003c');
+  let html = '<!doctype html>\n' + document.documentElement.outerHTML;
+  html = html.replace(/const EMBEDDED_STATE = [\s\S]*?; \/\/__EMBEDDED_STATE_END__/,
+    ()=> 'const EMBEDDED_STATE = ' + stateJson + '; //__EMBEDDED_STATE_END__');
+  if(prevSrc) img.setAttribute('src',prevSrc);
+  presentExport(new Blob([html],{type:'text/html;charset=utf-8'}),'碧藍航線調速計算機.html',
+    {hint:'單一離線 HTML 已產生，含目前欄位與資料庫。請按「分享／儲存檔案」儲存。'});
+}
+document.getElementById('downloadHtml').addEventListener('click',downloadOfflineHtml);
+document.getElementById('exportPng').addEventListener('click',exportReportPng);
+document.getElementById('exportPdf').addEventListener('click',exportReportPdf);
+document.getElementById('downloadHtml2').addEventListener('click',downloadOfflineHtml);
+document.getElementById('resetExamples').addEventListener('click',e=>{
+  if(!resetArmed){
+    resetArmed = true;
+    e.target.textContent = '再按一次確認還原';
+    setTimeout(()=>{ resetArmed=false; e.target.textContent='還原範例列與內嵌資料庫'; },3500);
+    return;
+  }
+  state = defaultState();
+  timelineCollapsed = false;
+  applyTimelineCollapsedUI();
+  clearSavedDb();
+  writeSavedState();
+  resetArmed = false;
+  e.target.textContent = '還原範例列與內嵌資料庫';
+  document.getElementById('roundsSelect').value = '3';
+  renderDb(); renderRows(); renderTimeline();
+  showStatus('已還原範例列與內嵌資料庫。');
+});
+
+document.getElementById('addCharacterForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const counts = String(fd.get('planeCounts') || '').split(/[,\/，\s]+/).filter(Boolean).map(v=>n0(v));
+  state.db.characters.push({
+    name:String(fd.get('name')).trim(), reload:num(fd.get('reload')),
+    shipType:String(fd.get('shipType') || '').trim(),
+    planeCounts:[counts[0]||0,counts[1]||0,counts[2]||0], alias:'', slots:'', source:'手動加入'
+  });
+  e.target.reset(); saveDbToStorage(); renderDb(); renderRows(); showStatus('角色已加入資料庫。');
+});
+document.getElementById('addWeaponForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  state.db.weapons.push({
+    name:String(fd.get('name')).trim(), cd:num(fd.get('cd')), reload:n0(fd.get('reload')),
+    weaponType:normalizeWeaponType(fd.get('weaponType')), category:'', alias:'', source:'手動加入'
+  });
+  e.target.reset(); saveDbToStorage(); renderDb(); renderRows(); showStatus('武器已加入資料庫。');
+});
+document.getElementById('addPlaneForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  state.db.planes.push({
+    name:String(fd.get('name')).trim(), cd:num(fd.get('cd')), reload:n0(fd.get('reload')),
+    planeType:String(fd.get('planeType') || '').trim(), alias:'', source:'手動加入'
+  });
+  e.target.reset(); saveDbToStorage(); renderDb(); renderRows(); showStatus('飛機已加入資料庫。');
+});
+
+/* ===== 資料庫保存（localStorage）=====
+   只存資料庫與其版本資訊（公開 Wiki 資料）；欄位列另存
+   azur-lane-cd-state-v1（見上方欄位自動保存），兩鍵互不干擾。 */
+const DB_STORAGE_KEY = 'azur-lane-cd-db-v1';
+function saveDbToStorage(){
+  try{
+    localStorage.setItem(DB_STORAGE_KEY,JSON.stringify({db:state.db,dbMeta:state.dbMeta,savedAt:new Date().toISOString()}));
+    return true;
+  }catch(e){ return false; }
+}
+function clearSavedDb(){
+  try{ localStorage.removeItem(DB_STORAGE_KEY); }catch(e){ /* 儲存不可用時忽略 */ }
+}
+function loadSavedDb(){
+  let saved = null;
+  try{ saved = JSON.parse(localStorage.getItem(DB_STORAGE_KEY) || 'null'); }catch(e){ return; }
+  if(!saved || !saved.db) return;
+  const db = sanitizeDb(saved.db);
+  if(!db.characters.length && !db.weapons.length && !db.planes.length) return;
+  const savedDate = saved.dbMeta && saved.dbMeta.date ? String(saved.dbMeta.date) : '';
+  const currentDate = state.dbMeta && state.dbMeta.date ? String(state.dbMeta.date) : '';
+  if(savedDate >= currentDate){
+    state.db = db;
+    if(saved.dbMeta && typeof saved.dbMeta === 'object') state.dbMeta = saved.dbMeta;
+  }
+}
+
+/* ===== 直接更新海事局 Wiki 資料 =====
+   與內嵌資料庫相同的 SMW 語意查詢，逐分類循序抓取（不平行轟炸）：
+   角色 [[满级装填::+]]（排除 Hololive 聯動艦，改造另列「·改」）、
+   武器依類型抓強滿射速、設備抓帶裝填屬性者、飛機依類型抓強滿射速。
+   MediaWiki API 帶 origin=* 開啟匿名跨域；fetch 被擋時改試 JSONP callback；
+   兩者都失敗或筆數異常時整批放棄、保留原資料庫，並引導改用 JSON 匯入。 */
+const WIKI_API = 'https://wiki.biligame.com/blhx/api.php';
+let wikiFetchBlocked = false;
+function wikiAskUrl(query,extra){
+  return WIKI_API + '?action=ask&format=json&formatversion=2&origin=*&query=' +
+    encodeURIComponent(query) + (extra || '');
+}
+async function wikiAskFetch(query){
+  const ctrl = window.AbortController ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(()=>ctrl.abort(),25000) : null;
+  try{
+    const res = await fetch(wikiAskUrl(query),{headers:{'Accept':'application/json'},
+      signal:ctrl ? ctrl.signal : undefined});
+    if(!res.ok) throw new Error('海事局回應 HTTP ' + res.status);
+    const data = await res.json();
+    if(!data || !data.query || !data.query.results) throw new Error('海事局回應格式異常');
+    return data.query.results;
+  }finally{ if(timer) clearTimeout(timer); }
+}
+function wikiAskJsonp(query){
+  return new Promise((resolve,reject)=>{
+    const cb = '__wikiAskCb' + Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36);
+    const script = document.createElement('script');
+    const timer = setTimeout(()=>{ cleanup(); reject(new Error('JSONP 逾時')); },25000);
+    function cleanup(){ clearTimeout(timer); delete window[cb]; script.remove(); }
+    window[cb] = data=>{
+      cleanup();
+      if(data && data.query && data.query.results) resolve(data.query.results);
+      else reject(new Error('海事局回應格式異常'));
+    };
+    script.onerror = ()=>{ cleanup(); reject(new Error('JSONP 載入失敗')); };
+    script.src = wikiAskUrl(query,'&callback=' + cb);
+    document.head.appendChild(script);
+  });
+}
+async function wikiAsk(query){
+  if(!wikiFetchBlocked){
+    try{ return await wikiAskFetch(query); }
+    catch(err){
+      if(/HTTP \d/.test(err.message)) throw err;
+      wikiFetchBlocked = true; // 跨域／網路被擋，改試 JSONP
+    }
+  }
+  return wikiAskJsonp(query);
+}
+async function wikiAskAll(cond,props,onProgress){
+  const out = {};
+  let offset = 0;
+  for(;;){
+    const q = cond + props.map(p=>'|?' + p).join('') + '|limit=500|offset=' + offset;
+    const results = await wikiAsk(q);
+    const keys = Object.keys(results);
+    keys.forEach(k=>{ out[k] = results[k].printouts || {}; });
+    if(onProgress) onProgress(Object.keys(out).length);
+    if(keys.length < 500) break;
+    offset += 500;
+  }
+  return out;
+}
+function firstVal(printouts,prop){
+  const v = printouts ? printouts[prop] : null;
+  return Array.isArray(v) && v.length ? String(v[0]) : '';
+}
+/* 簡→繁：固定詞彙表＋由目前資料庫名稱／別名對照推出的字元表，
+   已知項目直接沿用目前資料庫的繁體名，新項目才逐字轉換。 */
+const S2T_VOCAB = {
+  '驱逐':'驅逐','轻巡':'輕巡','重巡':'重巡','战列':'戰列','航母':'航母','轻航':'輕航',
+  '潜艇':'潛艇','战巡':'戰巡','超巡':'超巡','航战':'航戰','维修':'維修','重炮':'重炮',
+  '运输':'運輸','潜母':'潛母','风帆V':'風帆V','风帆S':'風帆S','风帆M':'風帆M',
+  '战列炮':'戰列炮','大口径重巡炮':'大口徑重巡炮','重巡炮':'重巡炮','轻巡炮':'輕巡炮',
+  '驱逐炮':'驅逐炮','水面鱼雷':'水面魚雷','潜艇鱼雷':'潛艇魚雷','防空炮':'防空炮',
+  '絮库夫炮':'絮庫夫炮','设备':'設備','战斗机':'戰鬥機','轰炸机':'轟炸機','鱼雷机':'魚雷機',
+  '水上机':'水上機','反潜机':'反潛機','货物':'貨物','导弹':'導彈',
+  '旧式重火炮':'舊式重火炮','旧式半加农炮':'舊式半加農炮','12磅长管炮':'12磅長管炮'
+};
+function buildS2tCharMap(){
+  const map = {};
+  ['characters','weapons','planes'].forEach(kind=>{
+    state.db[kind].forEach(item=>{
+      const alias = String(item.alias || '');
+      if(!alias || alias.indexOf(' ') >= 0) return;
+      const trad = item.name.replace(/·改$/,'');
+      if(trad.length !== alias.length) return;
+      for(let i=0;i<alias.length;i++){
+        if(alias[i] !== trad[i] && !map[alias[i]]) map[alias[i]] = trad[i];
+      }
+    });
+  });
+  return map;
+}
+function s2t(text,charMap){
+  const s = String(text || '');
+  if(S2T_VOCAB[s]) return S2T_VOCAB[s];
+  return s.split('').map(ch=>charMap[ch] || ch).join('');
+}
+function existingIndexMap(items){
+  const map = {};
+  items.forEach((item,i)=>{
+    if(!(item.name in map)) map[item.name] = i;
+    const alias = String(item.alias || '');
+    alias.split(/\s+/).filter(Boolean).forEach(a=>{
+      if(!(a in map)) map[a] = i;
+      if(item.name.endsWith('·改') && !((a + '·改') in map)) map[a + '·改'] = i;
+    });
+  });
+  return map;
+}
+function orderLikeExisting(items,existingItems,keyOf){
+  const idx = existingIndexMap(existingItems);
+  return items.map((item,i)=>({item,i,rank:(keyOf(item) in idx) ? idx[keyOf(item)] : Infinity}))
+    .sort((a,b)=>(a.rank-b.rank) || (a.i-b.i)).map(x=>x.item);
+}
+const PLANE_SLOT_TYPES = ['战斗机','轰炸机','鱼雷机','水上机','反潜机'];
+function slotInfo(printouts,prefix,charMap){
+  const counts = [], parts = [];
+  [1,2,3].forEach(i=>{
+    let type = firstVal(printouts,prefix + i + '号槽装备类型');
+    let count = num(firstVal(printouts,prefix + i + '号槽满破武器数'),0);
+    if(prefix && !type){ // 改造槽位未填時沿用原槽位
+      type = firstVal(printouts,i + '号槽装备类型');
+      count = num(firstVal(printouts,i + '号槽满破武器数'),0);
+    }
+    const typeParts = type ? type.split('、') : [];
+    counts.push(typeParts.some(t=>PLANE_SLOT_TYPES.includes(t)) ? count : 0);
+    parts.push(typeParts.map(t=>s2t(t,charMap)).join('、') + '×' + count);
+  });
+  return {counts,slots:parts.join('／')};
+}
+function convertCharacters(raw,charMap){
+  const existing = existingIndexMap(state.db.characters);
+  const out = [];
+  Object.keys(raw).forEach(pageName=>{
+    const p = raw[pageName];
+    if(firstVal(p,'阵营') === 'Hololive') return; // 已下架聯動艦，與內嵌資料庫口徑一致
+    const simpName = firstVal(p,'名称') || pageName;
+    const reload = num(firstVal(p,'满级装填'));
+    if(reload === null) return;
+    const variants = [{suffix:'',reload:reload,shipType:firstVal(p,'类型'),prefix:''}];
+    const retroReload = num(firstVal(p,'改造满级装填'));
+    if(retroReload !== null){
+      variants.push({suffix:'·改',reload:retroReload,
+        shipType:firstVal(p,'改造后类型') || firstVal(p,'类型'),prefix:'改造'});
+    }
+    variants.forEach(v=>{
+      const key = simpName + v.suffix;
+      const known = (key in existing) ? state.db.characters[existing[key]] : null;
+      const tradBase = known ? known.name.replace(/·改$/,'') : s2t(simpName,charMap);
+      const isCarrier = v.shipType === '航母' || v.shipType === '轻航';
+      const slot = isCarrier ? slotInfo(p,v.prefix,charMap) : null;
+      out.push({
+        name:tradBase + v.suffix, reload:v.reload, shipType:s2t(v.shipType,charMap),
+        planeCounts:slot ? slot.counts : [0,0,0],
+        alias:simpName !== tradBase ? simpName : '',
+        slots:slot ? slot.slots : '', source:'海事局 Wiki', _key:key
+      });
+    });
+  });
+  return orderLikeExisting(out,state.db.characters,x=>x._key)
+    .map(x=>{ delete x._key; return x; });
+}
+function convertWeapons(rawList,charMap){
+  const existing = existingIndexMap(state.db.weapons);
+  const out = [];
+  rawList.forEach(entry=>{
+    const simpName = firstVal(entry.printouts,'名称') || entry.pageName;
+    const trad = (simpName in existing) ? state.db.weapons[existing[simpName]].name : s2t(simpName,charMap);
+    out.push({
+      name:trad, cd:entry.cd, reload:entry.reload || 0,
+      weaponType:entry.weaponType, category:s2t(entry.category,charMap),
+      alias:simpName !== trad ? simpName : '',
+      source:'海事局 Wiki，裝備+10強滿', _key:simpName
+    });
+  });
+  return orderLikeExisting(out,state.db.weapons,x=>x._key)
+    .map(x=>{ delete x._key; return x; });
+}
+function convertPlanes(raw,charMap){
+  const existing = existingIndexMap(state.db.planes);
+  const out = [];
+  Object.keys(raw).forEach(pageName=>{
+    const p = raw[pageName];
+    const cd = num(String(firstVal(p,'强满射速')).replace(/s?\/轮.*$/,''));
+    if(cd === null || cd <= 0) return;
+    const simpName = firstVal(p,'名称') || pageName;
+    const trad = (simpName in existing) ? state.db.planes[existing[simpName]].name : s2t(simpName,charMap);
+    out.push({
+      name:trad, cd:cd, reload:0, planeType:s2t(firstVal(p,'类型'),charMap),
+      alias:simpName !== trad ? simpName : '',
+      source:'海事局 Wiki，裝備+10強滿', _key:simpName
+    });
+  });
+  return orderLikeExisting(out,state.db.planes,x=>x._key)
+    .map(x=>{ delete x._key; return x; });
+}
+let wikiUpdating = false;
+async function updateFromWiki(){
+  if(wikiUpdating) return;
+  wikiUpdating = true;
+  wikiFetchBlocked = false;
+  const btn = document.getElementById('updateWikiBtn');
+  const statusBox = document.getElementById('dbUpdateStatus');
+  const before = {c:state.db.characters.length,w:state.db.weapons.length,p:state.db.planes.length};
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  let step = '角色';
+  const progress = label=>n=>{ statusBox.textContent = '正在抓取' + label + '…已取得 ' + n + ' 筆（逐分類循序抓取，請勿關閉此面板）'; };
+  try{
+    const charMap = buildS2tCharMap();
+    statusBox.textContent = '正在連線海事局 Wiki…';
+    const rawChars = await wikiAskAll('[[满级装填::+]]',
+      ['名称','类型','阵营','满级装填','改造满级装填','改造后类型',
+       '1号槽装备类型','2号槽装备类型','3号槽装备类型',
+       '1号槽满破武器数','2号槽满破武器数','3号槽满破武器数',
+       '改造1号槽装备类型','改造2号槽装备类型','改造3号槽装备类型',
+       '改造1号槽满破武器数','改造2号槽满破武器数','改造3号槽满破武器数'],
+      progress('角色'));
+    const characters = convertCharacters(rawChars,charMap);
+
+    const weaponEntries = [];
+    const weaponTypes = ['战列炮','大口径重巡炮','重巡炮','轻巡炮','驱逐炮','水面鱼雷','潜艇鱼雷','防空炮','絮库夫炮'];
+    for(const type of weaponTypes){
+      step = '武器（' + s2t(type,charMap) + '）';
+      const raw = await wikiAskAll('[[类型::' + type + ']]',['名称','类型','强满射速'],
+        progress('武器・' + s2t(type,charMap)));
+      Object.keys(raw).forEach(pageName=>{
+        const cd = num(String(firstVal(raw[pageName],'强满射速')).replace(/s?\/轮.*$/,''));
+        if(cd === null || cd <= 0) return; // 無強滿射速者為基礎頁，不收
+        weaponEntries.push({pageName:pageName,printouts:raw[pageName],cd:cd,reload:0,
+          category:type,
+          weaponType:(type === '战列炮' || type === '大口径重巡炮') ? 'cross'
+            : type === '水面鱼雷' ? 'torpedo' : 'none'});
+      });
+    }
+    step = '設備（帶裝填）';
+    const rawEquip = await wikiAskAll('[[类型::设备]]',
+      ['名称','属性1名称','属性1强满数值','属性2名称','属性2强满数值',
+       '属性3名称','属性3强满数值','属性4名称','属性4强满数值'],
+      progress('設備'));
+    Object.keys(rawEquip).forEach(pageName=>{
+      const p = rawEquip[pageName];
+      const simpName = firstVal(p,'名称') || pageName;
+      if(!/T\d$/.test(simpName)) return; // 只收 T 級裝備本體，不收基礎頁
+      let reload = null;
+      [1,2,3,4].forEach(i=>{
+        if(firstVal(p,'属性' + i + '名称') === '装填'){
+          reload = num(firstVal(p,'属性' + i + '强满数值'));
+        }
+      });
+      if(reload === null) return;
+      weaponEntries.push({pageName:pageName,printouts:p,cd:null,reload:reload,
+        category:'设备',weaponType:'none'});
+    });
+    const weapons = convertWeapons(weaponEntries,charMap);
+
+    const rawPlanes = {};
+    const planeTypes = ['战斗机','轰炸机','鱼雷机','水上机','反潜机'];
+    for(const type of planeTypes){
+      step = '飛機（' + s2t(type,charMap) + '）';
+      const raw = await wikiAskAll('[[类型::' + type + ']]',['名称','类型','强满射速'],
+        progress('飛機・' + s2t(type,charMap)));
+      Object.assign(rawPlanes,raw);
+    }
+    const planes = convertPlanes(rawPlanes,charMap);
+
+    if(characters.length < 500 || weapons.length < 300 || planes.length < 100){
+      throw new Error('抓到的筆數異常（角色 ' + characters.length + '、武器 ' + weapons.length +
+        '、飛機 ' + planes.length + '），已放棄套用');
+    }
+    const today = new Date();
+    const dateStr = today.getFullYear() + '-' +
+      String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+    state.db = {characters:characters,weapons:weapons,planes:planes};
+    state.dbMeta = Object.assign({},DB_META,{date:dateStr});
+    const saved = saveDbToStorage();
+    renderDb(); renderRows(); renderTimeline();
+    statusBox.textContent = '更新完成（' + dateStr + '）：角色 ' + characters.length + ' 筆（原 ' + before.c +
+      '）、武器 ' + weapons.length + ' 筆（原 ' + before.w + '）、飛機 ' + planes.length + ' 筆（原 ' + before.p + '）。' +
+      (saved ? '已存入此裝置，下次開啟自動載入；下載離線 HTML 也會封裝這份資料庫。'
+             : '但此環境不允許存入裝置，重新開啟後會回到內嵌資料庫；可下載離線 HTML 封裝這份資料庫。');
+    showStatus('海事局資料更新完成：角色 ' + characters.length + '、武器 ' + weapons.length + '、飛機 ' + planes.length + '。',5200);
+  }catch(err){
+    statusBox.textContent = '更新失敗（' + step + '）：' + (err && err.message ? err.message : err) +
+      '。可能是網路不通，或瀏覽器跨域（CORS）擋下海事局的回應。目前資料庫未被更動，可稍後再試，' +
+      '或改用下方「匯入 JSON 檔」匯入資料包。';
+    showStatus('海事局更新失敗，資料庫未更動。詳情見資料庫面板。',5200);
+  }finally{
+    wikiUpdating = false;
+    btn.disabled = false;
+    btn.textContent = '直接更新海事局最新資料';
+  }
+}
+document.getElementById('updateWikiBtn').addEventListener('click',updateFromWiki);
+
+/* ===== 清除全部（重置計算器）：自製浮層、連續確認兩次 ===== */
+const clearOverlay = document.getElementById('clearOverlay');
+let clearStep = 0;
+function renderClearStep(){
+  const body = document.getElementById('clearBody');
+  const next = document.getElementById('clearNextBtn');
+  if(clearStep === 1){
+    body.textContent = '將清除目前全部 ' + state.rows.length +
+      ' 列欄位與已存設定（顯示輪次、時間軸縮放位置），回到一列空白的初始狀態。' +
+      '資料庫（角色／武器／飛機）會保留，不受影響。';
+    next.textContent = '繼續清除';
+    next.className = 'danger';
+  }else{
+    body.textContent = '這是第二次確認。清除後目前填的列無法復原，自動保存也會同步覆寫為空白列，' +
+      '重開不會跳回舊列（已匯出的報告、JSON 資料包與離線 HTML 不受影響）。確定要清除全部嗎？';
+    next.textContent = '確認清除全部';
+    next.className = 'danger-solid';
+  }
+}
+function closeClearOverlay(){
+  clearStep = 0;
+  clearOverlay.classList.remove('open');
+}
+document.getElementById('clearAllBtn').addEventListener('click',()=>{
+  clearStep = 1;
+  renderClearStep();
+  clearOverlay.classList.add('open');
+  document.getElementById('clearCancelBtn').focus();
+});
+document.getElementById('clearCancelBtn').addEventListener('click',closeClearOverlay);
+clearOverlay.addEventListener('click',e=>{ if(e.target === clearOverlay) closeClearOverlay(); });
+document.addEventListener('keydown',e=>{
+  if(e.key === 'Escape' && clearOverlay.classList.contains('open')) closeClearOverlay();
+});
+document.getElementById('clearNextBtn').addEventListener('click',()=>{
+  if(clearStep === 1){ clearStep = 2; renderClearStep(); return; }
+  if(clearStep !== 2) return;
+  state.rows = [blankRow('general')];
+  state.settings = {rounds:3,view:{start:0,end:66},timelineCollapsed:false};
+  document.getElementById('roundsSelect').value = '3';
+  timelineCollapsed = false;
+  applyTimelineCollapsedUI();
+  writeSavedState();
+  closeClearOverlay();
+  renderRows(); renderTimeline();
+  showStatus('已清除全部，回到一列空白；資料庫保留。');
+});
+
+loadSavedState();
+loadSavedDb();
+applyTimelineCollapsedUI();
+document.getElementById('roundsSelect').value = String(state.settings.rounds);
+renderRows();
+renderTimeline();
+</script>
+</body>
+</html>
